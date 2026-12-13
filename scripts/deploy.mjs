@@ -11,7 +11,8 @@ const root = resolve(import.meta.dirname, "..");
 const args = process.argv.slice(2);
 const skipBuild = args.includes("--skip-build");
 const preflightOnly = args.includes("--preflight-only");
-const generatedConfigPath = resolve(root, "dist/server/wrangler.json");
+const cfConfigPath = resolve(root, ".cloudflare/output/v1/workers/default/worker.config.json");
+const legacyConfigPath = resolve(root, "dist/server/wrangler.json");
 const stampPath = resolve(root, "dist/theme.json");
 
 // FIRST, before anything mutates remote state: fail on a broken or missing
@@ -56,15 +57,28 @@ function deploySecret() {
   );
 }
 
-function deploymentCacheConfig() {
-  if (!existsSync(generatedConfigPath)) {
-    throw new Error("Missing dist/server/wrangler.json. Run a build or omit --skip-build.");
+function readGeneratedConfig() {
+  const path = existsSync(cfConfigPath)
+    ? cfConfigPath
+    : existsSync(legacyConfigPath)
+      ? legacyConfigPath
+      : null;
+  if (!path) {
+    throw new Error(
+      "Missing .cloudflare/output/v1/workers/default/worker.config.json. Run a build or omit --skip-build.",
+    );
   }
-  const config = JSON.parse(readFileSync(generatedConfigPath, "utf8"));
-  const crossVersion = config.cache?.enabled === true && config.cache?.cross_version_cache === true;
+  return JSON.parse(readFileSync(path, "utf8"));
+}
+
+function deploymentCacheConfig() {
+  const config = readGeneratedConfig();
+  const crossVersion =
+    config.cache?.enabled === true &&
+    (config.cache?.crossVersionCache === true || config.cache?.cross_version_cache === true);
   if (!crossVersion) return { crossVersion: false };
 
-  const origin = config.vars?.CANONICAL_ORIGIN;
+  const origin = config.env?.CANONICAL_ORIGIN?.value ?? config.vars?.CANONICAL_ORIGIN;
   if (
     typeof origin !== "string" ||
     !origin.startsWith("https://") ||
@@ -72,7 +86,7 @@ function deploymentCacheConfig() {
   ) {
     throw new Error("cross_version_cache requires CANONICAL_ORIGIN to be one exact HTTPS origin.");
   }
-  if (config.workers_dev !== false) {
+  if (config.workersDev !== false && config.workers_dev !== false) {
     throw new Error("cross_version_cache requires workers_dev: false.");
   }
   const secret = deploySecret();
@@ -139,8 +153,15 @@ const ops = {
   readStamp: () => (existsSync(stampPath) ? readFileSync(stampPath, "utf8") : null),
   build: () => run("npx", ["astro", "build"]),
   loadCacheConfig: () => deploymentCacheConfig(),
-  migrate: () => run("npx", ["wrangler", "d1", "migrations", "apply", "DB", "--remote"]),
-  deploy: () => run("npx", ["wrangler", "deploy"]),
+  migrate: () => {
+    const dbId = readGeneratedConfig().env?.DB?.id;
+    if (dbId) {
+      run("npx", ["cf", "d1", "migrations", "apply", dbId, "--dir", "migrations"]);
+    } else {
+      run("npx", ["wrangler", "d1", "migrations", "apply", "DB", "--remote"]);
+    }
+  },
+  deploy: () => run("npx", ["cf", "deploy", "--prebuilt"]),
   purge: (cacheConfig) => purgeAfterDeploy(cacheConfig.origin, cacheConfig.secret),
 };
 
