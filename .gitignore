@@ -47,3 +47,7 @@ src/styles/themes/
 tsconfig.theme.json
 tsconfig.theme.*.json
 worker-configuration.d.ts
+
+.dev.vars*
+!.env.example
+.cloudflare/
