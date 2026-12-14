@@ -12,7 +12,6 @@ const args = process.argv.slice(2);
 const skipBuild = args.includes("--skip-build");
 const preflightOnly = args.includes("--preflight-only");
 const cfConfigPath = resolve(root, ".cloudflare/output/v1/workers/default/worker.config.json");
-const legacyConfigPath = resolve(root, "dist/server/wrangler.json");
 const stampPath = resolve(root, "dist/theme.json");
 
 // FIRST, before anything mutates remote state: fail on a broken or missing
@@ -58,27 +57,20 @@ function deploySecret() {
 }
 
 function readGeneratedConfig() {
-  const path = existsSync(cfConfigPath)
-    ? cfConfigPath
-    : existsSync(legacyConfigPath)
-      ? legacyConfigPath
-      : null;
-  if (!path) {
+  if (!existsSync(cfConfigPath)) {
     throw new Error(
       "Missing .cloudflare/output/v1/workers/default/worker.config.json. Run a build or omit --skip-build.",
     );
   }
-  return JSON.parse(readFileSync(path, "utf8"));
+  return JSON.parse(readFileSync(cfConfigPath, "utf8"));
 }
 
 function deploymentCacheConfig() {
   const config = readGeneratedConfig();
-  const crossVersion =
-    config.cache?.enabled === true &&
-    (config.cache?.crossVersionCache === true || config.cache?.cross_version_cache === true);
+  const crossVersion = config.cache?.enabled === true && config.cache?.crossVersionCache === true;
   if (!crossVersion) return { crossVersion: false };
 
-  const origin = config.env?.CANONICAL_ORIGIN?.value ?? config.vars?.CANONICAL_ORIGIN;
+  const origin = config.env?.CANONICAL_ORIGIN?.value;
   if (
     typeof origin !== "string" ||
     !origin.startsWith("https://") ||
@@ -86,8 +78,8 @@ function deploymentCacheConfig() {
   ) {
     throw new Error("cross_version_cache requires CANONICAL_ORIGIN to be one exact HTTPS origin.");
   }
-  if (config.workersDev !== false && config.workers_dev !== false) {
-    throw new Error("cross_version_cache requires workers_dev: false.");
+  if (config.workersDev !== false) {
+    throw new Error("cross_version_cache requires workersDev: false.");
   }
   const secret = deploySecret();
   if (!secret) {
@@ -155,11 +147,10 @@ const ops = {
   loadCacheConfig: () => deploymentCacheConfig(),
   migrate: () => {
     const dbId = readGeneratedConfig().env?.DB?.id;
-    if (dbId) {
-      run("npx", ["cf", "d1", "migrations", "apply", dbId, "--dir", "migrations"]);
-    } else {
-      run("npx", ["wrangler", "d1", "migrations", "apply", "DB", "--remote"]);
+    if (!dbId) {
+      throw new Error("Missing env.DB.id in .cloudflare/output/v1/workers/default/worker.config.json.");
     }
+    run("npx", ["cf", "d1", "migrations", "apply", dbId, "--dir", "migrations"]);
   },
   deploy: () => run("npx", ["cf", "deploy", "--prebuilt"]),
   purge: (cacheConfig) => purgeAfterDeploy(cacheConfig.origin, cacheConfig.secret),
