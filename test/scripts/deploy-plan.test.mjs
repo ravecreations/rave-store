@@ -173,7 +173,7 @@ describe("executeDeployPlan side effects", () => {
 });
 
 describe("deploy.mjs stays on the executor", () => {
-  it("supplies operations to executeDeployPlan and calls wrangler only inside them", () => {
+  it("supplies operations to executeDeployPlan and calls cf only inside them", () => {
     // The spy tests above prove the mapping; this pins that deploy.mjs
     // actually uses it. Every wrangler invocation must live inside the `ops`
     // object handed to the shared executor — a bare call added elsewhere
@@ -183,10 +183,10 @@ describe("deploy.mjs stays on the executor", () => {
     const opsStart = source.indexOf("const ops = {");
     expect(opsStart).toBeGreaterThan(-1);
     const opsBlock = source.slice(opsStart, source.indexOf("executeDeployPlan(", opsStart));
-    const wranglerCalls = source.match(/'wrangler'/g) ?? [];
-    const inOps = opsBlock.match(/'wrangler'/g) ?? [];
-    expect(wranglerCalls.length).toBeGreaterThan(0);
-    expect(wranglerCalls.length).toBe(inOps.length);
+    const cfCalls = source.match(/(['"])cf\1/g) ?? [];
+    const inOps = opsBlock.match(/(['"])cf\1/g) ?? [];
+    expect(cfCalls.length).toBeGreaterThan(0);
+    expect(cfCalls.length).toBe(inOps.length);
   });
 });
 
