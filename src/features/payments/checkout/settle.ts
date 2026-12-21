@@ -48,8 +48,10 @@ export async function settleDemoCheckout(
     // pendingToPaidOrder carries settlePaymentHash, so the pending row settles
     // inside the order batch — no separate markPendingSettled round trip. With
     // waitUntil the emails (and their reads) run after the redirect is sent.
-    await recordPaidWebhookOrder({ type: "demo.paid", order }, origin, "demo", settings, waitUntil);
-    return { settled: true };
+    const settled = await recordPaidWebhookOrder(
+      { type: "demo.paid", order }, origin, "demo", settings, waitUntil,
+    );
+    return settled ? { settled } : { declined: "This demo checkout has expired." };
   }
   return { declined: DECLINE[outcome] ?? DECLINE.decline };
 }

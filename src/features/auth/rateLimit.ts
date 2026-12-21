@@ -2,6 +2,12 @@ import type { RateLimit } from "@cloudflare/workers-types";
 
 export type RateLimitBucket = "auth" | "checkout" | "search";
 
+/** Use the route identity for counters and logs, without guest credentials. */
+export function rateLimitPath(pathname: string): string {
+  if (pathname.startsWith("/pay/")) return "/pay/";
+  return pathname.replace(/\/+$/, "") || "/";
+}
+
 /** Public routes that can spend scarce resources or amplify credential abuse. */
 export function rateLimitBucket(
   method: string,

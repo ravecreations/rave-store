@@ -3,6 +3,7 @@ import {
   anonymousRateLimitKey,
   checkRateLimit,
   rateLimitBucket,
+  rateLimitPath,
   rateLimitedResponse,
 } from "./rateLimit";
 
@@ -29,6 +30,13 @@ describe("rateLimitBucket", () => {
     expect(rateLimitBucket("POST", "/api/webhook/stripe")).toBeNull();
     expect(rateLimitBucket("POST", "/api/admin/products")).toBeNull();
   });
+});
+
+it("uses the same checkout budget across trailing slashes and omits guest tokens", () => {
+  expect(rateLimitPath("/api/checkout/")).toBe("/api/checkout");
+  expect(rateLimitPath("/checkout/")).toBe("/checkout");
+  expect(rateLimitPath("/pay/order-token/")).toBe("/pay/");
+  expect(rateLimitBucket("POST", rateLimitPath("/pay/order-token/"))).toBe("checkout");
 });
 
 it("scopes anonymous counters to host, route, and connecting client", () => {

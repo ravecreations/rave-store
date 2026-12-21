@@ -6,23 +6,31 @@ import { createStripeProvider } from "./stripe";
 import { createLightningProvider } from "./lightning-provider";
 import { getLightningBackend } from "./lightning";
 import { createOpenNodeProvider } from "./opennode";
-import { createDemoProvider } from "./demo";
+import { createDemoProvider, DEMO_CHECKOUT_TTL_SECONDS } from "./demo";
 import { getSecret, vaultReady } from "../secrets/store";
-
-export type { PaymentProvider } from "./provider";
-export {
+import { getConfig } from "../../config";
+import {
   STRIPE_CHECKOUT_TTL_SECONDS,
   OPENNODE_CHECKOUT_TTL_SECONDS,
   RESERVATION_EXPIRY_GRACE_SECONDS,
 } from "./provider";
-export { DEMO_CHECKOUT_TTL_SECONDS } from "./demo";
 
-// 'demo' is a first-class method — a simulated checkout that's ALWAYS offered
-// (records a real, demo-tagged order). The real rails work only when configured.
+export type { PaymentProvider } from "./provider";
+// Demo records a simulated order. Real rails work only when configured.
 export type PaymentMethod = "stripe" | "lightning" | "opennode" | "demo";
+
+export function reservationTtlSeconds(method: PaymentMethod): number {
+  if (method === "demo") return DEMO_CHECKOUT_TTL_SECONDS;
+  const providerTtl = {
+    stripe: STRIPE_CHECKOUT_TTL_SECONDS,
+    opennode: OPENNODE_CHECKOUT_TTL_SECONDS,
+    lightning: getConfig().payments.lightning.invoiceExpiryMinutes * 60,
+  }[method];
+  return providerTtl + RESERVATION_EXPIRY_GRACE_SECONDS;
+}
 const ALL_METHODS: PaymentMethod[] = ["stripe", "lightning", "opennode"];
 // The buttons always presented at checkout. Each real rail works if configured,
-// else its button leads to setup instructions; demo always works.
+// else its button leads to setup instructions.
 const OFFERED: PaymentMethod[] = ["stripe", "lightning", "demo"];
 
 export function isPaymentMethod(value: string): value is PaymentMethod {
@@ -34,7 +42,7 @@ export function isPaymentMethod(value: string): value is PaymentMethod {
  * keys (and Lightning its node URL) — all configured in the admin dashboard and
  * read from the runtime settings overlay (`Astro.locals.settings` /
  * getStoreSettings). Sync (no decryption) so it's cheap per render — the actual key
- * is only decrypted in getPaymentProvider. Demo always works.
+ * is only decrypted in getPaymentProvider. Demo has no credentials to configure.
  */
 export function isMethodAvailable(
   method: PaymentMethod,
@@ -52,7 +60,7 @@ export function isMethodAvailable(
         ? !!settings.lnbitsUrl && has("lnbits_api_key")
         : !!settings.phoenixdUrl && has("phoenixd_password");
     case "demo":
-      return true; // demo is always usable
+      return true;
   }
 }
 
@@ -63,7 +71,15 @@ export function hasRealMethod(settings: StoreSettings, vault = vaultReady()): bo
 
 /** No real rail configured: only the demo method can take a payment. */
 export function paymentsInDemoMode(settings: StoreSettings, vault = vaultReady()): boolean {
-  return !hasRealMethod(settings, vault);
+  return demoEnabled(settings) && !hasRealMethod(settings, vault);
+}
+
+function demoEnabled(settings: StoreSettings): boolean {
+  // A missing vault key must not expose demo checkout when real keys are stored.
+  return (
+    settings.demoPaymentEnabled ??
+    (!settings.disabledPaymentMethods.includes("demo") && !hasRealMethod(settings, true))
+  );
 }
 
 /** The store's default rail (Settings → Payments; default 'stripe'). */
@@ -86,7 +102,7 @@ export function enabledMethods(settings: StoreSettings, vault = vaultReady()): P
     .filter((m): m is Exclude<PaymentMethod, "demo"> => m !== "demo")
     .filter((m) => isMethodAvailable(m, settings, vault))
     .filter((m) => !off.has(m));
-  if (off.has("demo")) return real;
+  if (!demoEnabled(settings)) return real;
   return def === "demo" ? ["demo", ...real] : [...real, "demo"];
 }
 
@@ -102,7 +118,10 @@ export function offeredMethods(settings: StoreSettings, vault = vaultReady()): P
   const extra = ALL_METHODS.filter(
     (m) => !OFFERED.includes(m) && isMethodAvailable(m, settings, vault),
   );
-  return (["stripe", "lightning", ...extra, "demo"] as PaymentMethod[]).filter((m) => !off.has(m));
+  const offered: PaymentMethod[] = ["stripe", "lightning", ...extra];
+  const methods = offered.filter((m) => !off.has(m));
+  if (demoEnabled(settings)) methods.push("demo");
+  return methods;
 }
 
 /**

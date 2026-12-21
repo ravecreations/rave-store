@@ -1,4 +1,5 @@
 import type { Product } from "../products/db.ts";
+import type { ProductVariant } from "../products/variants.ts";
 import type { ReservationItem } from "./reservations.ts";
 import { entitlementWriterActive } from "../digitalDelivery/rollout.ts";
 
@@ -17,6 +18,7 @@ export interface ReservationLine {
 }
 
 export interface LineDraft extends ReservationLine {
+  variant: ProductVariant | null;
   availableStock: number; // variant stock if a variant, else product stock
 }
 

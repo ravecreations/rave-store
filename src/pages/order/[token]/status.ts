@@ -40,6 +40,7 @@ export const GET: APIRoute = async ({ params, request }) => {
   if (order) {
     const items = await listOrderItems(env.DB, order.id);
     const fullyRefunded = isFullyRefunded(order);
+    const canDownload = !fullyRefunded && order.payment_method !== "demo";
     const base = new URL(request.url).origin;
     return new Response(
       JSON.stringify({
@@ -51,7 +52,7 @@ export const GET: APIRoute = async ({ params, request }) => {
           name: item.name,
           quantity: item.quantity,
           price_cents: item.price_cents,
-          ...(!fullyRefunded && item.public_id && item.file_key
+          ...(canDownload && item.public_id && item.file_key
             ? { download_url: `${base}/order/${token}/download/${item.public_id}` }
             : {}),
         })),

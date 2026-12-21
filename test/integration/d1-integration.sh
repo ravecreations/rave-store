@@ -470,6 +470,23 @@ fi
 stock_before_demo="$(bunx wrangler d1 execute DB --local --persist-to "$state_dir" --json \
   --command "SELECT stock FROM products WHERE slug = 'sample-tee';" |
   node -e 'let s=""; process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(String(JSON.parse(s)[0].results[0].stock)))')"
+tee_public_id="$(curl --max-time 30 --fail --silent --show-error "http://127.0.0.1:$test_port/api/products/sample-tee" |
+  node -e 'const b = JSON.parse(require("fs").readFileSync(0, "utf8")); process.stdout.write(b.product?.id ?? b.id);')"
+demo_page_status="$(curl --max-time 30 --silent --output /dev/null --write-out '%{http_code}' \
+  "http://127.0.0.1:$test_port/checkout?method=demo&product_id=$tee_public_id")"
+if [[ "$demo_page_status" != "200" ]]; then
+  echo "D1 integration failed: a demo checkout GET must only display the form (HTTP $demo_page_status)" >&2
+  exit 1
+fi
+
+for invalid_checkout in '{"items":[null]}' '{"items":[{"slug":"sample-tee","quantity":true}]}' '{"items":[{"slug":"sample-tee","quantity":1}],"method":123}'; do
+  invalid_status="$(curl --max-time 30 --silent --output /dev/null --write-out '%{http_code}' \
+    -H 'content-type: application/json' --data "$invalid_checkout" "http://127.0.0.1:$test_port/api/checkout")"
+  if [[ "$invalid_status" != "400" ]]; then
+    echo "D1 integration failed: malformed checkout returned HTTP $invalid_status" >&2
+    exit 1
+  fi
+done
 checkout="$(curl --max-time 30 --fail --silent --show-error \
   -H 'content-type: application/json' \
   -H "origin: http://127.0.0.1:$test_port" \
@@ -488,6 +505,14 @@ stock_after_demo_hold="$(bunx wrangler d1 execute DB --local --persist-to "$stat
   node -e 'let s=""; process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(String(JSON.parse(s)[0].results[0].stock)))')"
 if [[ "$stock_after_demo_hold" -ne $((stock_before_demo - 1)) ]]; then
   echo "D1 integration failed: demo checkout did not reserve one unit of stock" >&2
+  exit 1
+fi
+
+browser_demo="$(curl --max-time 30 --silent --location --max-redirs 1 --output /dev/null \
+  --write-out '%{http_code} %{redirect_url}' -H "origin: http://127.0.0.1:$test_port" \
+  --data "method=demo&product_id=$tee_public_id" "http://127.0.0.1:$test_port/api/checkout" || true)"
+if [[ "$browser_demo" != "303 http://127.0.0.1:$test_port/pay/otk_"* ]]; then
+  echo "D1 integration failed: browser demo POST did not reach the pay route ($browser_demo)" >&2
   exit 1
 fi
 
@@ -563,6 +588,39 @@ if [[ "$originless_status" != "200" ]] || ! grep -q 'Payment declined' "$originl
   exit 1
 fi
 
+bunx wrangler d1 execute DB --local --persist-to "$state_dir" \
+  --command "INSERT INTO settings (key, value) VALUES ('payment_methods_disabled', 'demo');" >/dev/null
+disabled_demo_status="$(curl --max-time 30 --silent --output /dev/null --write-out '%{http_code}' \
+  -H "origin: http://127.0.0.1:$test_port" --data 'outcome=approve' "http://127.0.0.1:$test_port$pay_path")"
+if [[ "$disabled_demo_status" != "403" ]]; then
+  echo "D1 integration failed: existing checkout accepted disabled demo payment (HTTP $disabled_demo_status)" >&2
+  exit 1
+fi
+bunx wrangler d1 execute DB --local --persist-to "$state_dir" \
+  --command "DELETE FROM settings WHERE key = 'payment_methods_disabled';" >/dev/null
+
+# Stored credentials signal a configured provider even if the local vault is
+# unavailable. Discovery never decrypts these fixture values.
+bunx wrangler d1 execute DB --local --persist-to "$state_dir" \
+  --command "INSERT INTO settings (key, value) VALUES ('enc:stripe_secret_key', 'fixture'), ('enc:stripe_webhook_secret', 'fixture');" >/dev/null
+payment_methods="$(curl --max-time 30 --fail --silent --show-error "http://127.0.0.1:$test_port/api/checkout")"
+node -e 'if (JSON.parse(process.argv[1]).available_methods.includes("demo")) throw new Error("demo enabled alongside a configured provider without opt-in")' "$payment_methods"
+bunx wrangler d1 execute DB --local --persist-to "$state_dir" \
+  --command "INSERT INTO settings (key, value) VALUES ('demo_payment_enabled', '1'), ('cart_enabled', '0');" >/dev/null
+paused_status="$(curl --max-time 30 --silent --output /dev/null --write-out '%{http_code}' \
+  -H 'content-type: application/json' --data '{"items":[{"slug":"sample-tee","quantity":1}],"method":"demo"}' \
+  "http://127.0.0.1:$test_port/api/checkout")"
+if [[ "$paused_status" != "403" ]]; then
+  echo "D1 integration failed: browse-only store created a checkout (HTTP $paused_status)" >&2
+  exit 1
+fi
+bunx wrangler d1 execute DB --local --persist-to "$state_dir" \
+  --command "DELETE FROM settings WHERE key = 'cart_enabled';" >/dev/null
+payment_methods="$(curl --max-time 30 --fail --silent --show-error "http://127.0.0.1:$test_port/api/checkout")"
+node -e 'if (!JSON.parse(process.argv[1]).available_methods.includes("demo")) throw new Error("explicit demo opt-in was ignored")' "$payment_methods"
+bunx wrangler d1 execute DB --local --persist-to "$state_dir" \
+  --command "DELETE FROM settings WHERE key IN ('enc:stripe_secret_key', 'enc:stripe_webhook_secret', 'demo_payment_enabled');" >/dev/null
+
 stock_before_demo_settle="$(bunx wrangler d1 execute DB --local --persist-to "$state_dir" --json \
   --command "SELECT stock FROM products WHERE slug = 'sample-tee';" |
   node -e 'let s=""; process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(String(JSON.parse(s)[0].results[0].stock)))')"
@@ -591,6 +649,22 @@ if [[ "$reservation_status" != "settled" ]]; then
 fi
 
 status_headers="$state_dir/status-headers.txt"
+demo_status="$(curl --max-time 30 --fail --silent --show-error "http://127.0.0.1:$test_port$status_path")"
+node -e '
+  const b=JSON.parse(process.argv[1]);
+  if (b.status !== "paid" || b.items?.[0]?.item_public_id !== process.argv[2]) throw new Error("demo order or item is missing");
+  if (b.items.some((item) => item.download_url)) throw new Error("demo order advertises a download");
+' "$demo_status" "$confirming_item_id"
+demo_download_status="$(curl --max-time 30 --silent --output /dev/null --write-out '%{http_code}' \
+  "http://127.0.0.1:$test_port${status_path%/status}/download/$confirming_item_id")"
+if [[ "$demo_download_status" != "403" ]]; then
+  echo "D1 integration failed: demo download returned HTTP $demo_download_status" >&2
+  exit 1
+fi
+
+# Exercise delivery with the equivalent locally seeded real-payment fixture.
+bunx wrangler d1 execute DB --local --persist-to "$state_dir" \
+  --command "UPDATE orders SET payment_method = 'stripe' WHERE public_id = '$order_id';" >/dev/null
 paid_status="$(curl --max-time 30 --fail --silent --show-error --dump-header "$status_headers" "http://127.0.0.1:$test_port$status_path")"
 download_path="$(node -e '
   const b=JSON.parse(process.argv[1]);

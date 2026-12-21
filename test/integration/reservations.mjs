@@ -307,7 +307,19 @@ try {
     )
     .bind(expiredDemoId)
     .run();
+  const expiredDemoOrder = {
+    providerSessionId: "expired-demo-session",
+    publicId: expiredDemoId,
+    reservationId: expiredDemoId,
+    email: "demo@example.com",
+    amountTotalCents: 900,
+    currency: "usd",
+    paymentMethod: "demo",
+    items: (await getSettlementReservation(db, expiredDemoId)).items,
+  };
+  assert.equal(await recordPaidOrder(db, expiredDemoOrder), null, "demo expiry precedes the sweep");
   await releaseExpiredReservations(db);
+  assert.equal(await recordPaidOrder(db, expiredDemoOrder), null, "expired demo cannot settle late");
   assert.equal(
     (
       await db
@@ -565,11 +577,11 @@ try {
     providerSessionId: "late-paid-session",
     publicId: latePublicId,
     reservationId: latePublicId,
-    reservationStatus: "expired",
     email: "late@example.com",
     amountTotalCents: 700,
     currency: "usd",
-    items: terminal.items,
+    // The webhook may have loaded its snapshot before the expiry sweep.
+    items: beforeTerminal.items,
   };
   assert(await recordPaidOrder(db, lateOrder));
   assert.equal(await recordPaidOrder(db, lateOrder), null, "redelivery is idempotent");
@@ -655,7 +667,6 @@ try {
       providerSessionId: "r2-reservation-r1-settlement",
       publicId: r2PublicId,
       reservationId: r2PublicId,
-      reservationStatus: r2Snapshot.status,
       email: "rollback@example.com",
       amountTotalCents: 500,
       currency: "usd",
@@ -791,7 +802,6 @@ try {
       providerSessionId: "r4-attached-r3-checkout",
       publicId: r3PublicId,
       reservationId: r3PublicId,
-      reservationStatus: r3Snapshot.status,
       email: "attached@example.com",
       amountTotalCents: 900,
       currency: "usd",

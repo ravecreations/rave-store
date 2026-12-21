@@ -29,6 +29,7 @@ describe("resolveRequiredOrderEmail", () => {
     ["", null],
     ["not-an-email", null],
     ["buyer@example", null],
+    [`${"x".repeat(254)}@example.com`, null],
   ])("rejects a missing or invalid address", (submitted, existing) => {
     expect(resolveRequiredOrderEmail(submitted, existing)).toBeNull();
   });

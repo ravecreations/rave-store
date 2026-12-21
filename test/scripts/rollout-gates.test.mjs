@@ -34,10 +34,14 @@ const source = (path) => readFileSync(new URL(`../../${path}`, import.meta.url),
 
 describe("digital-delivery rollout gates", () => {
   it("advances one release at a time, each threshold one above the last", () => {
-    const ladder = source("src/features/digitalDelivery/rollout.ts");
-    expect(ladder).toMatch(/lifecycleActive = \(release:[^)]*\) =>\s*release >= 2/);
-    expect(ladder).toMatch(/entitlementWriterActive = \(release:[^)]*\) =>\s*release >= 3/);
-    expect(ladder).toMatch(/attachmentActive = \(release:[^)]*\) =>\s*release >= 4/);
+    expect([1, 2, 3, 4].map((release) => [
+      lifecycleActive(release), entitlementWriterActive(release), attachmentActive(release),
+    ])).toEqual([
+      [false, false, false],
+      [true, false, false],
+      [true, true, false],
+      [true, true, true],
+    ]);
   });
 
   it("reports the release this build is pinned to", () => {
@@ -77,13 +81,13 @@ describe("digital-delivery rollout gates", () => {
     [
       "src/features/orders/reservations.ts",
       "provider-confirmed terminal state",
-      /releaseReservation\(db, publicId, lifecycleActive\(\) \? status : 'released'\)/,
+      /releaseReservation\(\s*db,\s*publicId,\s*lifecycleActive\(\) \? status : ['"]released['"],?\s*\)/,
     ],
     // Release 2 — itm_ identity, all three sites of one claim.
     [
       "src/features/orders/reservations.ts",
       "identity generation",
-      /publicId: item\.publicId \?\? \(lifecycleActive\(release\) \? generatePublicId\('orderItem'\) : undefined\)/,
+      /publicId:\s*item\.publicId \?\? \(lifecycleActive\(release\) \? generatePublicId\(['"]orderItem['"]\) : undefined\)/,
     ],
     [
       "src/features/orders/reservations.ts",
@@ -93,7 +97,7 @@ describe("digital-delivery rollout gates", () => {
     [
       "src/features/orders/reservations.ts",
       "registry claim statements",
-      /const claims = lifecycleActive\(release\) \?/,
+      /const claims = lifecycleActive\(release\)\s*\?/,
     ],
     // Release 2 — both JSON checkout responses.
     [
@@ -121,7 +125,7 @@ describe("digital-delivery rollout gates", () => {
     [
       "src/pages/api/admin/products/[id].ts",
       "deliverable removal",
-      /\} else if \(attachmentActive\(\) && form\.get\('remove_deliverable'\)/,
+      /\} else if \(attachmentActive\(\) && form\.get\(['"]remove_deliverable['"]\)/,
     ],
   ])("%s gates %s", (path, _site, pattern) => {
     expect(source(path)).toMatch(pattern);
@@ -132,7 +136,7 @@ describe("digital-delivery rollout gates", () => {
   it.each([
     [
       "src/features/orders/reservations.ts",
-      "lifecycleActive() ? 'expired' : 'released'",
+      'lifecycleActive() ? "expired" : "released"',
       2, // the expiry sweep + the self-rendered status-read expiry
     ],
     [
@@ -159,9 +163,9 @@ describe("optional MCP advertisement", () => {
   const llms = source("src/pages/llms.txt.ts");
 
   it("renders the MCP line only from a configured MCP_URL", () => {
-    expect(llms).toMatch(/const mcpUrl = \(env\.MCP_URL \?\? ''\)\.trim\(\)/);
+    expect(llms).toMatch(/const mcpUrl = \(env\.MCP_URL \?\? (['"])\1\)\.trim\(\)/);
     // Falsy MCP_URL must contribute the empty string, never a placeholder host.
-    expect(llms).toMatch(/: '';/);
+    expect(llms).toMatch(/: (['"])\1;/);
     expect(llms).not.toMatch(/mcp\.example\.com|your-mcp-host['"`]/);
   });
 

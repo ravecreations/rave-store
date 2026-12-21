@@ -1,5 +1,9 @@
 import type { APIRoute } from "astro";
-import { readBoundedText } from "../../features/http/requestBody";
+import {
+  MAX_CHECKOUT_BODY_BYTES,
+  readBoundedText,
+  readCheckoutForm,
+} from "../../features/http/requestBody";
 import { env } from "cloudflare:workers";
 import { getProductByPublicId, getProductBySlug, type Product } from "../../features/products/db";
 import {
@@ -19,18 +23,17 @@ import { readCart, resolveCart } from "../../features/cart/cart";
 import {
   getPaymentProvider,
   enabledMethods,
-  defaultMethod,
+  isPaymentMethod,
   isMethodAvailable,
   type PaymentMethod,
-  STRIPE_CHECKOUT_TTL_SECONDS,
-  OPENNODE_CHECKOUT_TTL_SECONDS,
-  RESERVATION_EXPIRY_GRACE_SECONDS,
-  DEMO_CHECKOUT_TTL_SECONDS,
+  reservationTtlSeconds,
 } from "../../features/payments";
 import { getStoreSettings } from "../../features/settings/db";
 import { createConfigRatesCalculator } from "../../features/shipping/calculator";
 import { shippingFor } from "../../features/shipping/effective";
 import { shipmentWeightFor } from "../../features/shipping/lines";
+import { isCountryCode } from "../../features/shipping/countries";
+import { isOrderEmail } from "../../features/email/orderPolicy";
 import {
   stripeAllowedCountries,
   stripeSessionDestination,
@@ -67,7 +70,7 @@ function parseShipTo(raw: unknown): ShipTo | null {
   const city = s("city");
   const postal = s("postal");
   const country = s("country").toUpperCase();
-  if (!/.+@.+\..+/.test(email) || !name || !line1 || !city || !postal || country.length !== 2) {
+  if (!isOrderEmail(email) || !name || !line1 || !city || !postal || !isCountryCode(country)) {
     return null;
   }
   return {
@@ -83,19 +86,6 @@ function parseShipTo(raw: unknown): ShipTo | null {
 }
 
 const MAX_CHECKOUT_LINES = 50;
-const MAX_JSON_BYTES = 64 * 1024;
-
-function reservationTtlSeconds(method: PaymentMethod): number {
-  if (method === "demo") return DEMO_CHECKOUT_TTL_SECONDS;
-  if (method === "lightning") {
-    return (
-      getConfig().payments.lightning.invoiceExpiryMinutes * 60 + RESERVATION_EXPIRY_GRACE_SECONDS
-    );
-  }
-  const providerTtl =
-    method === "opennode" ? OPENNODE_CHECKOUT_TTL_SECONDS : STRIPE_CHECKOUT_TTL_SECONDS;
-  return providerTtl + RESERVATION_EXPIRY_GRACE_SECONDS;
-}
 
 // Open CORS so browser-based agents/tools can POST cross-origin.
 const CHECKOUT_CORS = {
@@ -115,7 +105,7 @@ export const OPTIONS: APIRoute = () => new Response(null, { status: 204, headers
 // agent can choose one to pass as { method } below.
 export const GET: APIRoute = async () => {
   const settings = await getStoreSettings(env.DB);
-  const methods = enabledMethods(settings);
+  const methods = settings.cartEnabled ? enabledMethods(settings) : [];
   return cjson({ available_methods: methods, default: methods[0] });
 };
 
@@ -124,12 +114,17 @@ export const GET: APIRoute = async () => {
 // JSON Content-Type → the programmatic (agent) path: returns { checkout_url }
 // instead of a redirect. Form posts keep the existing browser flow below.
 export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
-  if ((request.headers.get("content-type") ?? "").includes("application/json")) {
+  const contentType = request.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase();
+  if (contentType === "application/json") {
     return handleJsonCheckout(request, url);
   }
 
-  const form = await request.formData();
+  const form = await readCheckoutForm(request).catch(() => undefined);
+  if (form === undefined) return new Response("Invalid checkout form.", { status: 400 });
+  if (form === null) return new Response("Checkout body is too large.", { status: 413 });
   const origin = url.origin;
+  const settings = await getStoreSettings(env.DB);
+  if (!settings.cartEnabled) return redirect("/", 303);
 
   let lines: LineDraft[] = [];
   let cancelUrl = `${origin}/`;
@@ -143,12 +138,12 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
     return new Response("Invalid product id (expected a prod_… public ID).", { status: 400 });
   }
   if (productPublicId) {
+    if (!settings.buyNowEnabled) return redirect("/cart", 303);
     const product = await getProductByPublicId(env.DB, productPublicId);
     if (!product || !product.active) {
       return new Response("Product unavailable", { status: 404 });
     }
-    // Express "Buy now" — resolve variant + extras right here so it checks out
-    // WITHOUT the cart (works even when the cart is switched off).
+    // Buy now resolves the selected variant and extras without using the cart cookie.
     const variants = await listVariants(env.DB, product.id);
     let variant: ProductVariant | null = null;
     if (variants.length > 0) {
@@ -182,6 +177,7 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
         unitPriceCents: lineUnitPriceCents(product.price_cents, variant, extras),
         availableStock: variant ? variant.stock : product.stock,
         variantId: variant?.id ?? null,
+        variant,
       },
     ];
     cancelUrl = `${origin}/products/${product.slug}?canceled=1`;
@@ -199,6 +195,7 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
       unitPriceCents: l.unitPriceCents,
       availableStock: l.availableStock,
       variantId: l.variant?.id ?? null,
+      variant: l.variant,
     }));
     cancelUrl = `${origin}/cart?canceled=1`;
   }
@@ -215,27 +212,25 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
     return redirect(`${errorPath}?error=${encodeURIComponent(msg)}`, 303);
   }
 
-  // The buyer picks a rail on the cart page (method buttons). An explicitly-chosen
-  // real rail that isn't configured → setup instructions (the cart links there too,
-  // this guards a crafted POST). Otherwise resolve to a usable method (demo always).
   const requestedRaw = String(form.get("method") ?? "").trim();
-  const requested = requestedRaw as PaymentMethod;
-  const settings = await getStoreSettings(env.DB);
+  const available = enabledMethods(settings);
   if (
-    requestedRaw &&
+    isPaymentMethod(requestedRaw) &&
     requestedRaw !== "demo" &&
-    (["stripe", "lightning", "opennode"] as string[]).includes(requestedRaw) &&
-    !isMethodAvailable(requested, settings)
+    !settings.disabledPaymentMethods.includes(requestedRaw) &&
+    !isMethodAvailable(requestedRaw, settings)
   ) {
     return redirect(`/payment-setup?method=${encodeURIComponent(requestedRaw)}`, 303);
   }
-  const available = enabledMethods(settings);
+  if (requestedRaw && (!isPaymentMethod(requestedRaw) || !available.includes(requestedRaw))) {
+    return redirect(
+      `${errorPath}?error=${encodeURIComponent("That payment method is unavailable.")}`,
+      303,
+    );
+  }
   // No method enabled → no checkout. Bounce back to the cart (which says so).
-  if (available.length === 0) return redirect("/cart", 303);
-  // Cart checkout passes an explicit method (the picker buttons). Express buy-now
-  // passes none → use the store's default (available[0] — the default rail first).
-  const selected: PaymentMethod =
-    (available.includes(requested) ? requested : available[0]) ?? defaultMethod(settings);
+  const selected = isPaymentMethod(requestedRaw) ? requestedRaw : available[0];
+  if (!selected) return redirect("/cart", 303);
 
   const cfg = getConfig();
 
@@ -266,7 +261,8 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
         if (xid) params.append("extra", xid);
       }
     }
-    return redirect(`/checkout?${params}`, 303);
+    // The demo can use its sample address immediately, but only on a POST.
+    return redirect(`/checkout?${params}`, selected === "demo" ? 307 : 303);
   }
 
   const provider = await getPaymentProvider(selected);
@@ -456,7 +452,7 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
 
   let raw: string | null;
   try {
-    raw = await readBoundedText(request, MAX_JSON_BYTES);
+    raw = await readBoundedText(request, MAX_CHECKOUT_BODY_BYTES);
   } catch {
     return cjson({ error: "Invalid request body." }, 400);
   }
@@ -484,21 +480,26 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
   // Optional { method } selects the rail; default = the store's default (first
   // available). Must be one the store actually offers.
   const jsonSettings = await getStoreSettings(env.DB);
+  if (!jsonSettings.cartEnabled) {
+    return cjson({ error: "Checkout is disabled." }, 403);
+  }
   const available = enabledMethods(jsonSettings);
-  if (available.length === 0) {
+  const [defaultPaymentMethod] = available;
+  if (!defaultPaymentMethod) {
     return cjson({ error: "This store is not accepting payments right now." }, 503);
   }
-  const requested =
-    typeof (body as { method?: unknown }).method === "string"
-      ? ((body as { method: string }).method.trim() as PaymentMethod)
-      : undefined;
-  if (requested && !available.includes(requested)) {
+  const rawMethod = (body as { method?: unknown }).method;
+  const requested = typeof rawMethod === "string" ? rawMethod.trim() : rawMethod;
+  if (
+    requested !== undefined &&
+    (typeof requested !== "string" || !isPaymentMethod(requested) || !available.includes(requested))
+  ) {
     return cjson(
-      { error: `Unsupported payment method "${requested}".`, available_methods: available },
+      { error: "Unsupported payment method.", available_methods: available },
       400,
     );
   }
-  const method: PaymentMethod = requested ?? available[0] ?? defaultMethod(jsonSettings);
+  const method = requested ?? defaultPaymentMethod;
 
   const cfg = getConfig();
   const effectiveShipping = shippingFor(jsonSettings).config;
@@ -513,6 +514,9 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
   }
   const lines: AgentLine[] = [];
   for (const raw of rawItems) {
+    if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
+      return cjson({ error: "Each checkout item must be an object." }, 400);
+    }
     const r = raw as {
       product_id?: unknown;
       slug?: unknown;
@@ -530,7 +534,10 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
         400,
       );
     }
-    const qty = Number(r.quantity);
+    const qty = r.quantity;
+    if (typeof qty !== "number" || !Number.isSafeInteger(qty) || qty < 1) {
+      return cjson({ error: "Each quantity must be a positive integer." }, 400);
+    }
 
     // Product selector: prefixed public ID (canonical) or slug (convenience).
     let product: Product | null = null;
@@ -554,8 +561,6 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
       selector = slug;
       product = await getProductBySlug(env.DB, slug);
     }
-    if (!Number.isInteger(qty) || qty < 1)
-      return cjson({ error: `Invalid quantity for "${selector}".` }, 400);
     if (!product || !product.active) return cjson({ error: `Product not found: ${selector}` }, 404);
     const slug = product.slug;
 

@@ -234,7 +234,7 @@ export async function loadProductDetail(
       showAddToCart: cartEnabled,
       // Buy now is express (it skips the cart), so it survives the cart being
       // switched off — but not the absence of any rail that can take money.
-      showBuyNow: buyNowEnabled && canCheckout,
+      showBuyNow: cartEnabled && buyNowEnabled && canCheckout,
       variantLabel: product.variant_label,
       variants: variants.map((variant, index) => ({
         id: requirePublicId(variant.public_id, variant.id, "variant"),

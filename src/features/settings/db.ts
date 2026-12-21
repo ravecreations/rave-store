@@ -16,6 +16,7 @@ export type SettingKey =
   | "time_zone" // IANA zone for store/admin date display; absent = config/env default
   | "stripe_webhook_secret" // captured by webhook auto-registration (env wins if set)
   | "payment_methods_disabled" // CSV of payment methods the admin switched off
+  | "demo_payment_enabled" // explicit demo opt-in for stores with a payment provider
   | "cart_enabled" // '0' = cart/checkout off (browse-only catalog); absent = on
   | "buy_now_enabled" // '0' = hide "Buy now" (cart-only purchase); absent = on
   | "search_provider" // 'fts' | 'vector' — overrides config/SEARCH_PROVIDER; absent = default
@@ -60,9 +61,9 @@ export interface StoreSettings {
   /** Runtime IANA time zone, or null to use TIME_ZONE / UTC. */
   timeZone: string | null;
   stripeWebhookSecret: string | null;
-  /** Methods the admin disabled at runtime. A method is offered iff it's both
-   *  configured (keys present) AND not in this list. Empty = nothing disabled. */
+  /** Methods the admin explicitly disabled at runtime. */
   disabledPaymentMethods: string[];
+  demoPaymentEnabled: boolean | null;
   /** Add-to-cart + checkout available (default true). Off → browse-only catalog. */
   cartEnabled: boolean;
   /** "Buy now" instant-checkout button shown (default true). Requires cartEnabled. */
@@ -180,6 +181,8 @@ export function parseStoreSettings(results: Array<{ key: string; value: string }
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean),
+    demoPaymentEnabled:
+      map.get("demo_payment_enabled") == null ? null : map.get("demo_payment_enabled") === "1",
     cartEnabled: map.get("cart_enabled") !== "0",
     buyNowEnabled: map.get("buy_now_enabled") !== "0",
     searchProvider:
@@ -245,14 +248,18 @@ export async function setFeatureEnabled(
 }
 
 /**
- * Flip one payment method on/off at runtime. Stored as the set of DISABLED
- * methods (so the default — empty — means "offer everything that's configured").
+ * Flip one payment method on/off at runtime. Demo records an explicit choice
+ * because its default depends on whether a real payment rail is configured.
  */
 export async function setPaymentMethodDisabled(
   db: D1Database,
   method: string,
   disabled: boolean,
 ): Promise<void> {
+  if (method === "demo") {
+    await setSetting(db, "demo_payment_enabled", disabled ? "0" : "1");
+    return;
+  }
   const current = (await getSetting(db, "payment_methods_disabled")) ?? "";
   const set = new Set(
     current

@@ -40,7 +40,7 @@ export async function recordPaidWebhookOrder(
   paymentMethod: string,
   settings?: StoreSettings,
   waitUntil?: (promise: Promise<unknown>) => void,
-): Promise<void> {
+): Promise<boolean> {
   const markPending = async () => {
     if (result.settlePendingPaymentId) {
       await markPendingSettled(env.DB, result.settlePendingPaymentId);
@@ -81,10 +81,10 @@ export async function recordPaidWebhookOrder(
     if (outcome.status === "processed") {
       await sendRefundNotice(outcome.orderId, outcome.deltaCents, origin);
     }
-    return;
+    return false;
   }
 
-  if (!result.order) return;
+  if (!result.order) return false;
 
   // Provider metadata carries only a compact reservation id. The authoritative
   // item/price/quantity snapshot stays in D1, avoiding provider metadata limits
@@ -101,19 +101,14 @@ export async function recordPaidWebhookOrder(
       if (settled) {
         await markPending();
         await deliverOrderNotifications(env.DB, settled.id, origin, settings);
-        return;
+        return true;
       }
+      if (paymentMethod === "demo") return false;
       throw new Error(`Missing or expired inventory reservation ${paidOrder.reservationId}.`);
     }
     paidOrder = {
       ...paidOrder,
       items: reservation.items,
-      reservationStatus:
-        reservation.status === "active" || reservation.status === "payment_pending"
-          ? reservation.status
-          : reservation.status === "expired"
-            ? "expired"
-            : "failed",
     };
   }
 
@@ -132,8 +127,9 @@ export async function recordPaidWebhookOrder(
       // order but died before its emails went out, this retry finishes them.
       // (Previously this path returned with the emails unsent, forever.)
       await deliverOrderNotifications(env.DB, existing.id, origin, settings);
-      return;
+      return true;
     }
+    if (paymentMethod === "demo") return false;
     throw new Error(
       `Could not settle inventory reservation ${paidOrder.reservationId ?? "legacy"}.`,
     );
@@ -155,4 +151,5 @@ export async function recordPaidWebhookOrder(
   if (waitUntil)
     waitUntil(deliver().catch((err) => console.error("Notification delivery failed:", err)));
   else await deliver();
+  return true;
 }

@@ -1,7 +1,8 @@
 import type { PaidOrderInput, ShippingAddress } from "../orders/db";
 
 /** Keep anonymous hosted inventory holds short and aligned with provider expiry. */
-export const STRIPE_CHECKOUT_TTL_SECONDS = 30 * 60;
+// Leave time for the request to reach Stripe, which requires at least 30 minutes.
+export const STRIPE_CHECKOUT_TTL_SECONDS = 31 * 60;
 export const OPENNODE_CHECKOUT_TTL_SECONDS = 10 * 60;
 export const RESERVATION_EXPIRY_GRACE_SECONDS = 5 * 60;
 

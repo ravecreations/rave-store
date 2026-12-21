@@ -15,6 +15,7 @@ import { mediaUrl } from '../../features/media/url';
 import { getConfig, formatPrice } from '../../config';
 import {
   isMethodAvailable,
+  enabledMethods,
   isPaymentMethod,
   type PaymentMethod,
 } from '../../features/payments';
@@ -253,11 +254,9 @@ if (Astro.request.method === 'POST') {
   } else if (action === 'save_default') {
     const prov = String(form.get('payment_provider') ?? '');
     const current = await getStoreSettings(env.DB);
-    const disabled = new Set(current.disabledPaymentMethods);
     if (
       !isPaymentMethod(prov) ||
-      !isMethodAvailable(prov, current, capabilities.vault) ||
-      disabled.has(prov)
+      !enabledMethods(current, capabilities.vault).includes(prov)
     ) {
       validationError = 'Choose an enabled, configured payment method as the default.';
     } else {
@@ -335,7 +334,7 @@ if (flash) Astro.cookies.delete('flash', { path: '/admin/settings' });
 const msg = validationError || flash || Astro.url.searchParams.get('msg');
 
 const settings = await getStoreSettings(env.DB);
-const disabledSet = new Set(settings.disabledPaymentMethods);
+const enabledPayments = enabledMethods(settings, capabilities.vault);
 // Store name is a runtime overlay (this field / the setup wizard) over STORE_NAME.
 const storeName = settings.storeName ?? cfg.storeName;
 const logoUrl = settings.logoImageKey ? mediaUrl(settings.logoImageKey, cfg.images.baseUrl) : null;
@@ -449,7 +448,7 @@ const paymentMethods: { m: PaymentMethod; label: string }[] = [
 ];
 const pmRows = paymentMethods.map((r) => {
   const installed = isMethodAvailable(r.m, settings, capabilities.vault);
-  return { ...r, installed, enabled: installed && !disabledSet.has(r.m) };
+  return { ...r, installed, enabled: enabledPayments.includes(r.m) };
 });
 
 // Payment config (default rail + Lightning node) — D1 settings; the keys are in the
@@ -937,7 +936,8 @@ const sections = [
     <h2 class="mb-2 text-lg font-bold">Payments</h2>
     <p class="mb-4 text-sm text-gray-500">
       Each method's config and keys are grouped together below. A method goes live once its key
-      (and, for Lightning, its node URL) is set; Demo is always available. Keys are stored
+      (and, for Lightning, its node URL) is set. Demo requires opt-in once a real provider is
+      configured. Keys are stored
       encrypted in D1 — write-only, never shown again.
     </p>
 

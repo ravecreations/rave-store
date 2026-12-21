@@ -3,6 +3,8 @@ export const prerender = false;
 import { env } from 'cloudflare:workers';
 import Layout from '../layouts/Layout.astro';
 import { getConfig, formatPrice } from '../config';
+import { readCheckoutForm } from '../features/http/requestBody';
+import { isOrderEmail } from '../features/email/orderPolicy';
 import { readCart, resolveCart } from '../features/cart/cart';
 import { getProductByPublicId, type Product } from '../features/products/db';
 import { listVariants, getExtrasByPublicIds, type ProductVariant } from '../features/products/variants';
@@ -19,8 +21,8 @@ import { shipmentWeightFor } from '../features/shipping/lines';
 import { getLightningBackend } from '../features/payments/lightning';
 import { mintLightningOrder } from '../features/payments/lightning-provider';
 import {
-  DEMO_CHECKOUT_TTL_SECONDS,
-  isMethodAvailable,
+  enabledMethods,
+  reservationTtlSeconds,
   getPaymentProvider,
 } from '../features/payments';
 import {
@@ -32,7 +34,15 @@ import { purgeStockProductCache } from '../features/cache/purge';
 
 const cfg = getConfig();
 const isPost = Astro.request.method === 'POST';
-const form = isPost ? await Astro.request.formData() : null;
+let form: FormData | null = null;
+if (isPost) {
+  try {
+    form = await readCheckoutForm(Astro.request);
+  } catch {
+    return new Response('Invalid checkout form.', { status: 400 });
+  }
+  if (!form) return new Response('Checkout body is too large.', { status: 413 });
+}
 const fld = (name: string) => (form?.get(name) ?? '').toString().trim();
 
 /**
@@ -41,8 +51,7 @@ const fld = (name: string) => (form?.get(name) ?? '').toString().trim();
  * OpenNode's ignores addresses, and Demo has none. Stripe skips this — it collects
  * the address itself, after the session is created.
  *
- * Gate on the chosen rail being AVAILABLE (configured), not on it being the
- * default, so the method picker can route here whatever the store's default is.
+ * Honor the same enabled methods as the API checkout.
  * The rail arrives as a query param on the first hop and as a hidden field across
  * the address → shipping steps (the forms post to a bare /checkout).
  */
@@ -52,7 +61,7 @@ const requestedRail = (fld('method') || Astro.url.searchParams.get('method') || 
 const rail: InAppRail = (IN_APP_RAILS as readonly string[]).includes(requestedRail)
   ? (requestedRail as InAppRail)
   : 'lightning';
-if (!Astro.locals.settings || !isMethodAvailable(rail, Astro.locals.settings))
+if (!Astro.locals.settings?.cartEnabled || !enabledMethods(Astro.locals.settings).includes(rail))
   return Astro.redirect('/cart', 303);
 
 // Order lines: buy-now (product_id [+ variant/extras]) or the whole cart. All
@@ -84,6 +93,7 @@ interface CheckoutLine {
 }
 let lines: CheckoutLine[] = [];
 if (productPublicId) {
+  if (!Astro.locals.settings.buyNowEnabled) return Astro.redirect('/cart', 303);
   const product = await getProductByPublicId(env.DB, productPublicId);
   if (product && product.active) {
     const variants = await listVariants(env.DB, product.id);
@@ -151,6 +161,9 @@ const destinationChoices = shipsAnywhere
 // Weight (and whether shipping applies at all) always comes from the current D1
 // rows resolved above — never from the posted form.
 const shipment = shipmentWeightFor(lines);
+if (!effectiveShipping.enabled || !shipment.shippingRequired) {
+  return Astro.redirect('/cart', 303);
+}
 const carry = productPublicId ?? '';
 const carryVariantId = buyNowVariantId ?? '';
 const carryExtraIds = buyNowExtraIds;
@@ -170,11 +183,8 @@ const RAIL_LABEL: Record<InAppRail, string> = {
 
 /**
  * Demo orders don't ship anywhere, so the demo rail skips this page entirely:
- * the first GET is treated as a submission of this hard-coded sample address
- * with the first quoted rate, and the shopper lands straight on /pay — one
- * click (Approve) end to end, with the demo banner as the first thing they
- * see. The form only renders for demo in the error fallback (e.g. shipping
- * cannot be quoted). The real-money rails (Lightning/OpenNode) always type.
+ * the demo POST from /api/checkout uses this sample address and the first
+ * quoted rate. A GET only displays the form.
  */
 const DEMO_ADDRESS = {
   email: 'demo@example.com',
@@ -186,7 +196,7 @@ const DEMO_ADDRESS = {
   postal: '12345',
   country: (geoDefault || knownCountries[0] || 'US').toUpperCase(),
 };
-const prefill = rail === 'demo' && !isPost ? DEMO_ADDRESS : null;
+const prefill = rail === 'demo' && !form?.has('email') ? DEMO_ADDRESS : null;
 const addr = {
   email: fld('email') || (prefill?.email ?? ''),
   name: fld('name') || (prefill?.name ?? ''),
@@ -202,15 +212,13 @@ let stage: 'address' | 'shipping' = 'address';
 let options: { label: string; amountCents: number; pickup?: boolean }[] = [];
 const errors: string[] = [];
 
-// Demo submits itself: the sample address on the first GET, no typing.
-const submitted = isPost || rail === 'demo';
-if (submitted) {
-  if (!/.+@.+\..+/.test(addr.email)) errors.push('A valid email is required.');
+if (isPost) {
+  if (!isOrderEmail(addr.email)) errors.push('A valid email is required.');
   if (!addr.name) errors.push('Name is required.');
   if (!addr.line1) errors.push('Address is required.');
   if (!addr.city) errors.push('City is required.');
   if (!addr.postal) errors.push('Postal code is required.');
-  if (addr.country.length !== 2) errors.push('Use a 2-letter country code (e.g. US).');
+  if (!isCountryCode(addr.country)) errors.push('Choose a valid country.');
 
   if (errors.length === 0) {
     const quote = quoteShipping(effectiveShipping, {
@@ -260,15 +268,11 @@ if (submitted) {
           // carry. Reservations keep using the ord_ public id.
           const { publicId, accessToken } = await claimOrderIdentity(env.DB);
           const reservedItems = reservationItems(lines);
-          const reservationTtl =
-            rail === 'demo'
-              ? DEMO_CHECKOUT_TTL_SECONDS
-              : cfg.payments.lightning.invoiceExpiryMinutes * 60 + 5 * 60;
           const reserved = await reserveInventory(
             env.DB,
             publicId,
             reservedItems,
-            reservationTtl,
+            reservationTtlSeconds(rail),
             rail,
             purgeStockProductCache,
           );

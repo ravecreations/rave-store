@@ -3,11 +3,15 @@ export function shouldSendCustomerOrderEmail(paymentMethod: string | null | unde
   return paymentMethod !== "demo";
 }
 
+export function isOrderEmail(email: string): boolean {
+  return email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
 /** Resolve and validate the address required to place a demo order. */
 export function resolveRequiredOrderEmail(
   submittedEmail: string,
   existingEmail: string | null | undefined,
 ): string | null {
   const email = submittedEmail.trim() || existingEmail?.trim() || "";
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null;
+  return isOrderEmail(email) ? email : null;
 }

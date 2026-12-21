@@ -15,7 +15,7 @@ import {
   groupMenus,
   type MenuItemRow,
 } from "./features/navigation/db";
-import { checkRateLimit, rateLimitBucket, rateLimitedResponse } from "./features/auth/rateLimit";
+import { checkRateLimit, rateLimitBucket, rateLimitPath, rateLimitedResponse } from "./features/auth/rateLimit";
 import { responseCacheControl } from "./features/cache/public";
 import { addCacheTags, responseCacheTags } from "./features/cache/tags";
 import { normalizeSearchQuery } from "./features/search/query";
@@ -93,9 +93,10 @@ async function gate(context: APIContext, next: MiddlewareNext): Promise<Response
 
   // Throttle anonymous, resource-spending mutations and cache-missing searches.
   // Webhooks are excluded: providers retry them and signatures are verified.
+  const ratePath = rateLimitPath(path);
   const bucket = rateLimitBucket(
     context.request.method,
-    path,
+    ratePath,
     normalizeSearchQuery(context.url.searchParams.get("q") ?? "") !== "",
   );
   if (bucket) {
@@ -106,9 +107,9 @@ async function gate(context: APIContext, next: MiddlewareNext): Promise<Response
           ? env.CHECKOUT_RATE_LIMITER
           : env.SEARCH_RATE_LIMITER;
     try {
-      if (!(await checkRateLimit(limiter, context.request, path))) {
-        console.warn(JSON.stringify({ event: "rate_limited", bucket, path }));
-        return rateLimitedResponse(path);
+      if (!(await checkRateLimit(limiter, context.request, ratePath))) {
+        console.warn(JSON.stringify({ event: "rate_limited", bucket, path: ratePath }));
+        return rateLimitedResponse(ratePath);
       }
     } catch (error) {
       // A limiter outage must not make checkout or login unavailable. Binding
@@ -117,7 +118,7 @@ async function gate(context: APIContext, next: MiddlewareNext): Promise<Response
         JSON.stringify({
           event: "rate_limit_error",
           bucket,
-          path,
+          path: ratePath,
           message: error instanceof Error ? error.message : String(error),
         }),
       );

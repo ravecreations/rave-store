@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { readBoundedText } from "./requestBody";
+import { MAX_CHECKOUT_BODY_BYTES, readBoundedText, readCheckoutForm } from "./requestBody";
 
 function streamedRequest(body: ReadableStream<Uint8Array>): Request {
   // Node requires duplex for a request stream. Workers does not.
@@ -31,5 +31,25 @@ describe("readBoundedText", () => {
     const request = streamedRequest(stream);
     await expect(readBoundedText(request, 3)).resolves.toBeNull();
     expect(cancel).toHaveBeenCalledOnce();
+  });
+});
+
+describe("readCheckoutForm", () => {
+  it("preserves multipart fields and file bytes", async () => {
+    const form = new FormData();
+    form.set("name", "José");
+    form.set("file", new File([new Uint8Array([0, 255])], "example.bin"));
+    const request = new Request("https://shop.example/checkout", { method: "POST", body: form });
+
+    const parsed = await readCheckoutForm(request);
+    expect(parsed?.get("name")).toBe("José");
+    const file = parsed?.get("file") as File;
+    expect(new Uint8Array(await file.arrayBuffer())).toEqual(new Uint8Array([0, 255]));
+  });
+
+  it("rejects oversized forms before parsing", async () => {
+    const body = new URLSearchParams({ name: "x".repeat(MAX_CHECKOUT_BODY_BYTES) });
+    const request = new Request("https://shop.example/checkout", { method: "POST", body });
+    await expect(readCheckoutForm(request)).resolves.toBeNull();
   });
 });

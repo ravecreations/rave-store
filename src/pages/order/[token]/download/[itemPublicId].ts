@@ -39,6 +39,12 @@ export const GET: APIRoute = async ({ params }) => {
   const order = await getOrderByPublicId(env.DB, access.order_public_id);
   if (!order)
     return new Response("Payment is not settled.", { status: 403, headers: PRIVATE_HEADERS });
+  if (order.payment_method === "demo") {
+    return new Response("Downloads are unavailable for demo orders.", {
+      status: 403,
+      headers: PRIVATE_HEADERS,
+    });
+  }
   if (isFullyRefunded(order)) {
     return new Response("Downloads are unavailable for a fully refunded order.", {
       status: 403,

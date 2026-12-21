@@ -152,7 +152,6 @@ export interface PaidOrderInput {
   publicId?: string;
   /** Inventory reservation already holding this order's stock. */
   reservationId?: string;
-  reservationStatus?: "active" | "payment_pending" | "expired" | "failed";
   email: string | null;
   amountTotalCents: number;
   shippingCents?: number;
@@ -453,22 +452,6 @@ export async function recordPaidOrder(
   // access and no registry row exists to tokenize).
   const publicId = o.publicId ?? crypto.randomUUID();
   const settlementToken = crypto.randomUUID();
-  const pendingExceptionIds = new Set<string>();
-  const mintInventoryExceptionId = async (): Promise<string> => {
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const candidate = generatePublicId("inventoryException");
-      if (pendingExceptionIds.has(candidate)) continue;
-      const exists = await db
-        .prepare("SELECT public_id FROM order_inventory_exceptions WHERE public_id = ?")
-        .bind(candidate)
-        .first<{ public_id: string }>();
-      if (!exists) {
-        pendingExceptionIds.add(candidate);
-        return candidate;
-      }
-    }
-    throw new Error("inventory exception identity collision retry exhausted");
-  };
   const orderValues = [
     o.providerSessionId,
     publicId,
@@ -488,6 +471,10 @@ export async function recordPaidOrder(
     o.providerPaymentId ?? null,
   ] as const;
   const settlementStatuses = "('active', 'payment_pending', 'expired', 'failed')";
+  const isDemo = o.paymentMethod === "demo";
+  const reservationCanSettle = isDemo
+    ? "status = 'active' AND expires_at > datetime('now')"
+    : `status IN ${settlementStatuses}`;
   const insertOrder = o.reservationId
     ? db
         .prepare(
@@ -495,7 +482,7 @@ export async function recordPaidOrder(
            SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'paid', ?, NULL, ?
             WHERE EXISTS (
               SELECT 1 FROM checkout_reservations
-               WHERE public_id = ? AND status IN ${settlementStatuses}
+               WHERE public_id = ? AND ${reservationCanSettle}
             )
            ON CONFLICT(provider_session_id) DO NOTHING
            RETURNING id`,
@@ -556,8 +543,12 @@ export async function recordPaidOrder(
     }
     if (!item.publicId) throw new Error("order item identity collision retry exhausted");
   }
-  const lateReservation = o.reservationStatus === "expired" || o.reservationStatus === "failed";
-  const skipStock = Boolean(o.reservationId) && !lateReservation;
+  // Test the reservation inside the settlement batch. Expiry may have returned
+  // stock after the webhook read the item snapshot but before this write.
+  const stockWasNotHeld = `NOT EXISTS (
+    SELECT 1 FROM checkout_reservations
+     WHERE public_id = ? AND status IN ('active', 'payment_pending')
+  )`;
   for (const it of items) {
     const variantId = it.variantId ?? null;
     if (!it.publicId) {
@@ -600,8 +591,10 @@ export async function recordPaidOrder(
         ),
     );
     // A reservation already consumed this inventory before provider handoff.
-    if (skipStock) continue;
-    const exceptionPublicId = await mintInventoryExceptionId();
+    if (isDemo && o.reservationId) continue;
+    // The unique index rolls back the batch on an ID collision. The payment
+    // retry gets fresh IDs, with no extra D1 reads on ordinary settlements.
+    const exceptionPublicId = generatePublicId("inventoryException");
     if (variantId != null) {
       stmts.push(
         db
@@ -613,6 +606,7 @@ export async function recordPaidOrder(
                     ? - MIN(COALESCE((SELECT stock FROM product_variants WHERE id = ?), 0), ?)
                FROM orders o
               WHERE o.provider_session_id = ? AND o.settlement_token = ?
+                AND ${stockWasNotHeld}
                 AND COALESCE((SELECT stock FROM product_variants WHERE id = ?), 0) < ?`,
           )
           .bind(
@@ -627,6 +621,7 @@ export async function recordPaidOrder(
             it.quantity,
             o.providerSessionId,
             settlementToken,
+            o.reservationId ?? null,
             variantId,
             it.quantity,
           ),
@@ -638,10 +633,10 @@ export async function recordPaidOrder(
               WHERE id = ? AND EXISTS (
                 SELECT 1 FROM orders
                  WHERE provider_session_id = ? AND settlement_token = ?
-              ) AND stock > 0
+              ) AND ${stockWasNotHeld} AND stock > 0
               RETURNING stock`,
           )
-          .bind(it.quantity, variantId, o.providerSessionId, settlementToken),
+          .bind(it.quantity, variantId, o.providerSessionId, settlementToken, o.reservationId ?? null),
       );
       if (it.productId != null) {
         stockUpdates.push({
@@ -662,6 +657,7 @@ export async function recordPaidOrder(
                     ? - MIN(COALESCE((SELECT stock FROM products WHERE id = ?), 0), ?)
                FROM orders o
               WHERE o.provider_session_id = ? AND o.settlement_token = ?
+                AND ${stockWasNotHeld}
                 AND COALESCE((SELECT stock FROM products WHERE id = ?), 0) < ?`,
           )
           .bind(
@@ -675,6 +671,7 @@ export async function recordPaidOrder(
             it.quantity,
             o.providerSessionId,
             settlementToken,
+            o.reservationId ?? null,
             it.productId,
             it.quantity,
           ),
@@ -686,10 +683,10 @@ export async function recordPaidOrder(
               WHERE id = ? AND EXISTS (
                 SELECT 1 FROM orders
                  WHERE provider_session_id = ? AND settlement_token = ?
-              ) AND stock > 0
+              ) AND ${stockWasNotHeld} AND stock > 0
               RETURNING stock`,
           )
-          .bind(it.quantity, it.productId, o.providerSessionId, settlementToken),
+          .bind(it.quantity, it.productId, o.providerSessionId, settlementToken, o.reservationId ?? null),
       );
       stockUpdates.push({
         statementIndex: stmts.length - 1,
