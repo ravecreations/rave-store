@@ -57,7 +57,9 @@ describe("isForbiddenFormOrigin", () => {
 
   it.each([
     "/account/logout",
+    "/account/logout/",
     "/admin/logout",
+    "/admin/logout/",
     "/admin/v1/auth/logout",
     "/admin/v1/auth/magic-link",
   ])("requires the storefront origin for JSON mutations at %s", (path) => {

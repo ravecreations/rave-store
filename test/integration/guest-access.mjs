@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { Miniflare } from "miniflare";
+import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import {
   claimOrderIdentity,
   resolveAccessToken,
@@ -12,12 +12,12 @@ import {
 import { parsePublicId } from "../../src/features/ids/publicId.ts";
 import { isAccessToken } from "../../src/features/ids/token.ts";
 
-const mf = new Miniflare({
+const mf = new Miniflare(convertV4MiniflareOptions({
   modules: true,
   script: 'export default { fetch() { return new Response("ok") } }',
   compatibilityDate: "2026-07-20",
   d1Databases: ["DB"],
-});
+}));
 
 try {
   const db = await mf.getD1Database("DB");

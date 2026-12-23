@@ -3,6 +3,12 @@ set -euo pipefail
 
 # Clean-room D1 integration gate: use an isolated Miniflare state directory so
 # neither a developer's normal local database nor production can be touched.
+worker_dir=".cloudflare/output/v1/workers/default"
+if [[ ! -f "$worker_dir/bundle/entry.mjs" ]]; then
+  echo "D1 integration: run 'bun run build' first" >&2
+  exit 1
+fi
+
 state_dir="$(mktemp -d "${TMPDIR:-/tmp}/minshop-d1-integration.XXXXXX")"
 worker_log="$state_dir/worker.log"
 worker_pid=""
@@ -65,8 +71,9 @@ done
 # services to the dev proxy; with it on, the proxy intermittently answered a
 # request with its own bare 500 without ever invoking the Worker.
 export X_LOCAL_OBSERVABILITY=false
+node test/integration/built-worker-config.mjs "$state_dir"
 bunx wrangler dev \
-  --config dist/server/wrangler.json \
+  --config "$state_dir/wrangler.json" \
   --persist-to "$state_dir" \
   --var CANONICAL_ORIGIN:https://canonical.example \
   --var AUTH_SECRET:integration-auth-secret \
@@ -426,6 +433,19 @@ if [[ "$cart_status" != "204" ]]; then
   echo "D1 integration failed: add-to-cart returned HTTP $cart_status" >&2
   exit 1
 fi
+
+# The public forms use the same request limit as checkout.
+for path in /api/cart /express; do
+  form_status="$(node -e 'process.stdout.write("field=" + "x".repeat(65536))' | \
+    curl --max-time 30 --silent --output /dev/null --write-out '%{http_code}' \
+      -H 'content-type: application/x-www-form-urlencoded' \
+      -H "origin: http://127.0.0.1:$test_port" --data-binary @- \
+      "http://127.0.0.1:$test_port$path")"
+  if [[ "$form_status" != "413" ]]; then
+    echo "D1 integration failed: oversized $path form returned HTTP $form_status" >&2
+    exit 1
+  fi
+done
 
 cart_count_json="$(curl --max-time 30 --fail --silent --show-error \
   --cookie "$cookie_jar" \

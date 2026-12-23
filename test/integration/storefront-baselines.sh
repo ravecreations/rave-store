@@ -27,7 +27,8 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-if [[ ! -f dist/server/wrangler.json ]]; then
+worker_dir=".cloudflare/output/v1/workers/default"
+if [[ ! -f "$worker_dir/bundle/entry.mjs" ]]; then
   echo "storefront baselines: run 'bun run build' first" >&2
   exit 1
 fi
@@ -40,8 +41,9 @@ bunx wrangler d1 execute DB --local --persist-to "$state_dir" --file ./seed.sql 
 bunx wrangler d1 execute DB --local --persist-to "$state_dir" \
   --file ./test/fixtures/storefront-states.sql >/dev/null
 
+node test/integration/built-worker-config.mjs "$state_dir"
 bunx wrangler dev \
-  --config dist/server/wrangler.json \
+  --config "$state_dir/wrangler.json" \
   --persist-to "$state_dir" \
   --var CANONICAL_ORIGIN:https://canonical.example \
   --var AUTH_SECRET:integration-auth-secret \

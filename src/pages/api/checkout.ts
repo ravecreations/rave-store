@@ -909,8 +909,8 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
     }
   }
 
-  const { publicId, accessToken } = await claimOrderIdentity(env.DB);
   const provider = await getPaymentProvider(method);
+  const { publicId, accessToken } = await claimOrderIdentity(env.DB);
   const items = reservationItems(lines);
   const reserved = await reserveInventory(
     env.DB,

@@ -36,18 +36,19 @@ function isCapabilityPayPath(pathname: string): boolean {
  */
 export function isForbiddenFormOrigin(request: Request, url: URL): boolean {
   if (SAFE_METHODS.has(request.method)) return false;
+  const pathname = url.pathname.replace(/\/+$/, "");
 
   // OpenNode sends form-encoded server callbacks. The webhook verifies them
   // independently of browser cookies and Origin.
   if (
     request.method === "POST" &&
-    (url.pathname === "/api/webhook/opennode" || url.pathname === "/api/webhook")
+    (pathname === "/api/webhook/opennode" || pathname === "/api/webhook")
   ) {
     return false;
   }
 
   const originMatches = request.headers.get("origin") === url.origin;
-  if (isAccountMutation(url.pathname)) return !originMatches;
+  if (isAccountMutation(pathname)) return !originMatches;
   if (!request.headers.has("content-type")) return !originMatches;
   if (!hasFormContentType(request.headers.get("content-type"))) return false;
   if (originMatches) return false;

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { Miniflare } from "miniflare";
+import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import {
   MENU_ITEMS_SQL,
   MENU_CAPS,
@@ -29,12 +29,12 @@ import {
 // Schema is hand-rolled to the production shape, matching test-media.mjs.
 // test/integration/d1-integration.sh remains the sole full-migration gate.
 
-const mf = new Miniflare({
+const mf = new Miniflare(convertV4MiniflareOptions({
   modules: true,
   script: 'export default { fetch() { return new Response("ok") } }',
   compatibilityDate: "2026-07-20",
   d1Databases: ["DB"],
-});
+}));
 
 let failures = 0;
 const check = async (name, fn) => {

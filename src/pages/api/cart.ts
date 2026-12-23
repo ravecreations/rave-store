@@ -1,11 +1,12 @@
 import type { APIRoute } from "astro";
 import { env } from "cloudflare:workers";
 import { readCart, writeCart, CART_QTY_MAX } from "../../features/cart/cart";
-import { cartKey, parseCartKey } from "../../features/cart/key";
+import { cartKey } from "../../features/cart/key";
 import { getProductByPublicId } from "../../features/products/db";
 import { listVariants, getExtrasByPublicIds } from "../../features/products/variants";
 import { parsePublicId } from "../../features/ids/publicId.ts";
 import { getStoreSettings } from "../../features/settings/db";
+import { readCheckoutForm } from "../../features/http/requestBody";
 
 export const prerender = false;
 
@@ -14,7 +15,9 @@ export const prerender = false;
 // the chosen variant + extras (validated against D1); `update`/`remove` act on
 // the line key. Numeric row IDs are never accepted.
 export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
-  const form = await request.formData();
+  const form = await readCheckoutForm(request).catch(() => undefined);
+  if (form === undefined) return new Response("Invalid cart form.", { status: 400 });
+  if (form === null) return new Response("Cart body is too large.", { status: 413 });
   const action = String(form.get("_action"));
   const cart = readCart(cookies);
   const partial = request.headers.get("x-partial") === "1";
@@ -27,7 +30,7 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
   // ── update / remove: operate on the exact line key ──────────────────────────
   if (action === "update" || action === "remove") {
     const key = String(form.get("key") ?? "");
-    if (parseCartKey(key)) {
+    if (Object.hasOwn(cart, key)) {
       if (action === "remove") {
         delete cart[key];
       } else {

@@ -2,7 +2,7 @@
 /**
  * Post-build stylesheet assertions. Run after `astro build`.
  *
- * Proves two properties of dist/ that every other gate is blind to, because
+ * Proves two properties of built assets that every other gate is blind to, because
  * markup-equivalence baselines never look at compiled CSS and a build that
  * violates both still exits 0:
  *
@@ -116,9 +116,9 @@ function uniqueTo(id) {
 // ---------------------------------------------------------------------------
 // Read the built stylesheets.
 
-const distDir = resolve(root, "dist");
-if (!existsSync(distDir)) {
-  console.error("check-built-css: no dist/. Run `astro build` first.");
+const assetsDir = resolve(root, ".cloudflare/output/v1/workers/default/assets");
+if (!existsSync(assetsDir)) {
+  console.error("check-built-css: no built Worker assets. Run `astro build` first.");
   process.exit(1);
 }
 const cssFiles = [];
@@ -129,9 +129,9 @@ const findCss = (d) => {
     else if (entry.name.endsWith(".css")) cssFiles.push(path);
   }
 };
-findCss(distDir);
+findCss(assetsDir);
 if (cssFiles.length === 0) {
-  console.error("check-built-css: dist/ contains no stylesheets.");
+  console.error("check-built-css: built Worker assets contain no stylesheets.");
   process.exit(1);
 }
 const css = new Map(cssFiles.map((f) => [f, readFileSync(f, "utf8")]));

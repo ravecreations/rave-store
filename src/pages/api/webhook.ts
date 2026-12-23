@@ -28,7 +28,7 @@ export const POST: APIRoute = async ({ request }) => {
     if (err instanceof WebhookLookupError) {
       return new Response("Payment provider temporarily unavailable", { status: 503 });
     }
-    return new Response(`Webhook verification failed: ${(err as Error).message}`, { status: 400 });
+    return new Response("Webhook verification failed", { status: 400 });
   }
 
   await recordPaidWebhookOrder(result, origin, method, settings);
