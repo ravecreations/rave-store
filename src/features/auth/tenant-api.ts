@@ -1,9 +1,8 @@
-import { readBoundedText } from "../http/requestBody";
+import { MAX_AUTH_BODY_BYTES, readBoundedText } from "../http/requestBody";
 
 const PUBLIC_TENANT_KEY_HEADER = "x-r5i-public-key";
 const PUBLIC_KEY_PATTERN = /^pk_[A-Za-z0-9_-]{32,128}$/;
 const API_GATEWAY_ORIGIN = "https://api.r5.industries";
-const MAX_AUTH_BODY_BYTES = 32 * 1024;
 
 export interface TenantApiBinding {
   fetch(request: Request): Promise<Response>;

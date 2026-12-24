@@ -35,9 +35,18 @@ export async function readBoundedText(request: Request, maxBytes: number): Promi
 }
 
 export const MAX_CHECKOUT_BODY_BYTES = 64 * 1024;
+export const MAX_AUTH_BODY_BYTES = 32 * 1024;
 
 /** Preserve multipart bytes and reject oversized bodies before parsing. */
-export async function readCheckoutForm(request: Request): Promise<FormData | null> {
-  const body = await readBoundedBytes(request, MAX_CHECKOUT_BODY_BYTES);
+async function readBoundedForm(request: Request, maxBytes: number): Promise<FormData | null> {
+  const body = await readBoundedBytes(request, maxBytes);
   return body === null ? null : new Response(body, { headers: request.headers }).formData();
+}
+
+export function readCheckoutForm(request: Request): Promise<FormData | null> {
+  return readBoundedForm(request, MAX_CHECKOUT_BODY_BYTES);
+}
+
+export function readAuthForm(request: Request): Promise<FormData | null> {
+  return readBoundedForm(request, MAX_AUTH_BODY_BYTES);
 }

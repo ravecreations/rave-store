@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { MAX_CHECKOUT_BODY_BYTES, readBoundedText, readCheckoutForm } from "./requestBody";
+import {
+  MAX_AUTH_BODY_BYTES,
+  MAX_CHECKOUT_BODY_BYTES,
+  readAuthForm,
+  readBoundedText,
+  readCheckoutForm,
+} from "./requestBody";
 
 function streamedRequest(body: ReadableStream<Uint8Array>): Request {
   // Node requires duplex for a request stream. Workers does not.
@@ -51,5 +57,17 @@ describe("readCheckoutForm", () => {
     const body = new URLSearchParams({ name: "x".repeat(MAX_CHECKOUT_BODY_BYTES) });
     const request = new Request("https://shop.example/checkout", { method: "POST", body });
     await expect(readCheckoutForm(request)).resolves.toBeNull();
+  });
+});
+
+describe("readAuthForm", () => {
+  it("accepts a sign-in form and rejects one over the authentication limit", async () => {
+    const url = "https://shop.example/account/login";
+    const valid = new URLSearchParams({ email: "shopper@example.com" });
+    const oversize = new URLSearchParams({ email: "x".repeat(MAX_AUTH_BODY_BYTES) });
+    const form = await readAuthForm(new Request(url, { method: "POST", body: valid }));
+    expect(form?.get("email")).toBe("shopper@example.com");
+    await expect(readAuthForm(new Request(url, { method: "POST", body: oversize })))
+      .resolves.toBeNull();
   });
 });

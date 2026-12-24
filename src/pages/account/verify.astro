@@ -1,6 +1,7 @@
 ---
 export const prerender = false;
 import Layout from '../../layouts/Layout.astro';
+import { readAuthForm } from '../../features/http/requestBody';
 import {
   accountsEnabled,
   redeemLoginToken,
@@ -16,7 +17,10 @@ if (!(await accountsEnabled())) return Astro.redirect('/', 303);
 Astro.response.headers.set('Referrer-Policy', 'strict-origin');
 const token = Astro.url.searchParams.get('token');
 if (Astro.request.method === 'POST') {
-  const submitted = (await Astro.request.formData()).get('token');
+  const form = await readAuthForm(Astro.request).catch(() => undefined);
+  if (form === undefined) return new Response('Invalid sign-in form.', { status: 400 });
+  if (form === null) return new Response('Sign-in form is too large.', { status: 413 });
+  const submitted = form.get('token');
   const email = await redeemLoginToken(typeof submitted === 'string' ? submitted : null);
   if (!email) return Astro.redirect('/account/login?error=expired', 303);
 

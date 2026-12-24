@@ -6,6 +6,7 @@ import { verifyConfiguredTurnstile, TURNSTILE_FIELD } from '../../features/auth/
 import { getSecret } from '../../features/secrets/store';
 import Turnstile from '../../features/auth/Turnstile.astro';
 import { tenantApiFetch } from '../../features/auth/tenant-api';
+import { readAuthForm } from '../../features/http/requestBody';
 
 let error = Astro.url.searchParams.get('signin') === 'invalid'
   ? 'That sign-in link is invalid or has expired. Request a new one.'
@@ -15,7 +16,9 @@ let sent = false;
 if (Astro.locals.adminAuthenticated) return Astro.redirect('/admin', 303);
 
 if (Astro.request.method === 'POST') {
-  const form = await Astro.request.formData();
+  const form = await readAuthForm(Astro.request).catch(() => undefined);
+  if (form === undefined) return new Response('Invalid sign-in form.', { status: 400 });
+  if (form === null) return new Response('Sign-in form is too large.', { status: 413 });
   const email = String(form.get('email') ?? '').trim();
   const turnstileEnabled = Astro.locals.settings?.turnstileEnabled === true;
   const tsSecret = turnstileEnabled
