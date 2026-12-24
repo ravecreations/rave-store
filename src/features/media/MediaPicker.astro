@@ -151,6 +151,7 @@ const {
 
     let offset = 0;
     let total = 0;
+    let loadId = 0;
 
     const showError = (message: string) => {
       errorEl.textContent = message;
@@ -158,22 +159,30 @@ const {
     };
     const clearError = () => errorEl.classList.add('hidden');
 
-    async function load() {
+    async function load(pageOffset = 0) {
+      const id = ++loadId;
       clearError();
+      prev.disabled = true;
+      next.disabled = true;
       grid.innerHTML = '<p class="col-span-full py-8 text-center text-sm text-muted">Loading…</p>';
       let payload: PickerPage;
       try {
-        const res = await fetch(`/api/admin/media?limit=${PAGE_SIZE}&offset=${offset}`, {
+        const res = await fetch(`/api/admin/media?limit=${PAGE_SIZE}&offset=${pageOffset}`, {
           headers: { accept: 'application/json' },
         });
         if (!res.ok) throw new Error(`Media list failed (${res.status})`);
         payload = (await res.json()) as PickerPage;
       } catch (err) {
+        if (id !== loadId) return;
         grid.innerHTML = '';
+        prev.disabled = offset === 0;
+        next.disabled = offset + PAGE_SIZE >= total;
         showError(err instanceof Error ? err.message : 'Could not load media.');
         return;
       }
 
+      if (id !== loadId) return;
+      offset = payload.offset;
       total = payload.total;
       grid.innerHTML = '';
       if (payload.media.length === 0) {
@@ -187,11 +196,12 @@ const {
           'group flex flex-col gap-1 rounded-md border border-line p-2 text-left hover:border-brand';
         button.innerHTML = `
           <span class="block aspect-square overflow-hidden rounded bg-surface">
-            <img src="${item.url}" alt="" loading="lazy" decoding="async"
+            <img alt="" loading="lazy" decoding="async"
                  class="h-full w-full object-contain" />
           </span>
           <span class="truncate text-xs"></span>`;
-        // Filenames are user-supplied: set as text, never interpolated as HTML.
+        // The media row may have legacy names and keys. Set both through DOM properties.
+        button.querySelector('img')!.src = item.url;
         button.querySelector('span:last-child')!.textContent = item.originalName;
         button.addEventListener('click', () => {
           dialog.dispatchEvent(
@@ -209,18 +219,15 @@ const {
     }
 
     openBtn.addEventListener('click', () => {
-      offset = 0;
       dialog.showModal();
       load();
     });
     root.querySelector('[data-picker-close]')!.addEventListener('click', () => dialog.close());
     prev.addEventListener('click', () => {
-      offset = Math.max(0, offset - PAGE_SIZE);
-      load();
+      load(Math.max(0, offset - PAGE_SIZE));
     });
     next.addEventListener('click', () => {
-      offset += PAGE_SIZE;
-      load();
+      load(offset + PAGE_SIZE);
     });
 
     const uploadBtn = root.querySelector<HTMLButtonElement>('[data-picker-upload]');
@@ -241,7 +248,7 @@ const {
         const payload = (await res.json()) as { error?: string };
         if (!res.ok) throw new Error(payload.error ?? 'Upload failed.');
         input.value = '';
-        offset = 0; // newest first, so the upload lands on page one
+        // Reload page one so the newest upload is visible.
         await load();
       } catch (err) {
         showError(err instanceof Error ? err.message : 'Upload failed.');

@@ -3,15 +3,19 @@ import { toFtsQuery, editDistance } from "./search";
 
 describe("toFtsQuery", () => {
   it("prefix-matches each token", () => {
-    expect(toFtsQuery("red mug")).toBe("red* mug*");
+    expect(toFtsQuery("red mug")).toBe('"red"* "mug"*');
   });
 
   it("strips FTS5 special characters that would cause syntax errors", () => {
-    expect(toFtsQuery('"tee-shirt!')).toBe("tee* shirt*");
+    expect(toFtsQuery('"tee-shirt!')).toBe('"tee"* "shirt"*');
   });
 
   it("lowercases", () => {
-    expect(toFtsQuery("MUG")).toBe("mug*");
+    expect(toFtsQuery("MUG")).toBe('"mug"*');
+  });
+
+  it("keeps accented and non-Latin terms intact", () => {
+    expect(toFtsQuery("Cre\u0300me brûlée 東京")).toBe('"crème"* "brûlée"* "東京"*');
   });
 
   it("returns null for empty or symbol-only input", () => {

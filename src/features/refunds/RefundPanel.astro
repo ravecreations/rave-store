@@ -1,5 +1,6 @@
 ---
 import { formatPrice, formatDate } from '../../config';
+import { currencyDecimals, toMajorUnits } from '../../money';
 import type { Order } from '../orders/db';
 import { listRefunds, reversedRefundIds, refundableCents } from './db';
 import { env } from 'cloudflare:workers';
@@ -53,7 +54,9 @@ const KIND_LABEL: Record<string, string> = {
   legacy: 'Recorded before refund history',
 };
 
-const dollars = (cents: number) => (cents / 100).toFixed(2);
+const decimals = currencyDecimals(order.currency);
+const inputAmount = (minor: number) => toMajorUnits(minor, order.currency).toFixed(decimals);
+const amountStep = inputAmount(1);
 ---
 
 <section class="mb-8 rounded-lg border border-line">
@@ -230,10 +233,10 @@ const dollars = (cents: number) => (cents / 100).toFixed(2);
               <input
                 type="number"
                 name="amount"
-                step="0.01"
-                min="0.01"
-                max={dollars(remaining)}
-                value={dollars(remaining)}
+                step={amountStep}
+                min={amountStep}
+                max={inputAmount(remaining)}
+                value={inputAmount(remaining)}
                 required
                 aria-label="Refund amount"
                 class="w-28 rounded-md border border-line px-2 py-1.5 text-sm tabular-nums"
@@ -270,12 +273,12 @@ const dollars = (cents: number) => (cents / 100).toFixed(2);
               <input
                 type="number"
                 name="amount"
-                step="0.01"
+                step={amountStep}
                 min="0"
-                max={dollars(order.amount_total_cents)}
+                max={inputAmount(order.amount_total_cents)}
                 required
                 aria-label="Total refunded at the provider"
-                placeholder={dollars(order.amount_total_cents)}
+                placeholder={inputAmount(order.amount_total_cents)}
                 class="w-28 rounded-md border border-line px-2 py-1.5 text-sm tabular-nums"
               />
               <input

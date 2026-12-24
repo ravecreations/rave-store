@@ -42,6 +42,7 @@ import {
   getRefundByPublicId,
 } from "../../../../features/refunds/db";
 import { sendRefundNotice } from "../../../../features/refunds/notify";
+import { parseRefundAmount } from "../../../../features/refunds/amount";
 import { getEmailProvider } from "../../../../features/email";
 import { reissueGuestAccess } from "../../../../features/orders/guestAccess.ts";
 import { deliverOrderNotifications } from "../../../../features/email/outbox";
@@ -75,12 +76,6 @@ export const POST: APIRoute = async ({ request, params, redirect }) => {
     redirect(`/admin/orders/${publicId}?error=${encodeURIComponent(msg)}`, 303);
   const notice = (msg: string) =>
     redirect(`/admin/orders/${publicId}?notice=${encodeURIComponent(msg)}`, 303);
-  const cents = () => {
-    const raw = String(form.get("amount") ?? "").trim();
-    // Merchants type dollars; everything downstream is cents.
-    const n = Math.round(Number(raw) * 100);
-    return Number.isFinite(n) ? n : NaN;
-  };
   const admin = String(form.get("_admin") ?? "") || null;
   const note = String(form.get("note") ?? "").trim() || null;
   const reason = String(form.get("reason") ?? "").trim() || null;
@@ -198,8 +193,8 @@ export const POST: APIRoute = async ({ request, params, redirect }) => {
   if (action === "record_refund") {
     const order = await getOrder(env.DB, id);
     if (!order) return fail("Order not found.");
-    const amount = cents();
-    if (!Number.isFinite(amount) || amount <= 0) return fail("Enter a refund amount above zero.");
+    const amount = parseRefundAmount(form.get("amount"), order.currency);
+    if (amount == null || amount <= 0) return fail("Enter a valid refund amount above zero.");
 
     const result = await recordExternalRefund(env.DB, {
       orderId: id,
@@ -221,7 +216,7 @@ export const POST: APIRoute = async ({ request, params, redirect }) => {
       }
       if (result.reason === "insufficient_balance") {
         return fail(
-          `That is more than the remaining refundable balance (${formatPrice(refundableCents(order))}).`,
+          `That is more than the remaining refundable balance (${formatPrice(refundableCents(order), order.currency)}).`,
         );
       }
       if (result.reason === "invalid_amount") return fail("Enter a refund amount above zero.");
@@ -237,8 +232,8 @@ export const POST: APIRoute = async ({ request, params, redirect }) => {
   if (action === "sync_refund") {
     const order = await getOrder(env.DB, id);
     if (!order) return fail("Order not found.");
-    const amount = cents();
-    if (!Number.isFinite(amount) || amount < 0) return fail("Enter the total refunded so far.");
+    const amount = parseRefundAmount(form.get("amount"), order.currency);
+    if (amount == null) return fail("Enter a valid total refunded so far.");
     if (amount > order.amount_total_cents) {
       return fail("That is more than the order total.");
     }
@@ -607,7 +602,7 @@ export const POST: APIRoute = async ({ request, params, redirect }) => {
     );
   }
 
-  // Fulfill
+  if (action !== "fulfill") return new Response("Unknown order action", { status: 400 });
   const carrier = String(form.get("carrier") ?? "").trim() || null;
   const trackingNumber = String(form.get("tracking_number") ?? "").trim() || null;
   if (!(await fulfillOrder(env.DB, id, carrier, trackingNumber))) {

@@ -2,19 +2,19 @@ import type { D1Database } from "@cloudflare/workers-types";
 import type { Product } from "./db";
 import { normalizeSearchQuery } from "../search/query";
 
+function searchWords(text: string): string[] {
+  return text.normalize("NFC").toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}]*/gu) ?? [];
+}
+
 /**
- * Turn raw user input into a safe FTS5 MATCH query. FTS5 throws a syntax error
- * on bare special characters (`-`, `"`, `:`, `*`, etc.), so we keep only
- * alphanumeric tokens and prefix-match each one (`tee` → `tee*`). Returns null
- * when there's nothing searchable.
+ * Quote each word before adding the prefix operator so FTS5 treats it as
+ * search text. Keep Unicode letters and numbers for the index's tokenizer.
  */
 export function toFtsQuery(raw: string): string | null {
-  const tokens = normalizeSearchQuery(raw)
-    .toLowerCase()
-    .match(/[a-z0-9]+/g);
-  if (!tokens || tokens.length === 0) return null;
+  const tokens = searchWords(normalizeSearchQuery(raw));
+  if (tokens.length === 0) return null;
   // Space-joined terms are ANDed by FTS5; trailing * makes each a prefix match.
-  return tokens.map((t) => `${t}*`).join(" ");
+  return tokens.map((t) => `"${t}"*`).join(" ");
 }
 
 function exclusionSql(ids: number[]): string {
@@ -92,8 +92,9 @@ async function productVocabulary(db: D1Database): Promise<string[]> {
     .all<{ name: string; description: string | null }>();
   const words = new Set<string>();
   for (const r of results ?? []) {
-    const matches = `${r.name} ${r.description ?? ""}`.toLowerCase().match(/[a-z0-9]+/g);
-    for (const w of matches ?? []) if (w.length >= 3) words.add(w);
+    for (const word of searchWords(`${r.name} ${r.description ?? ""}`)) {
+      if (word.length >= 3) words.add(word);
+    }
   }
   return [...words];
 }
@@ -104,8 +105,8 @@ async function productVocabulary(db: D1Database): Promise<string[]> {
  * token is improved. Runs in the Worker (no spellfix1 needed on D1).
  */
 export async function suggestQuery(db: D1Database, raw: string): Promise<string | null> {
-  const tokens = raw.toLowerCase().match(/[a-z0-9]+/g);
-  if (!tokens || tokens.length === 0) return null;
+  const tokens = searchWords(raw);
+  if (tokens.length === 0) return null;
   const vocab = await productVocabulary(db);
   if (vocab.length === 0) return null;
 
