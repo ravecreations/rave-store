@@ -741,4 +741,51 @@ if [[ "$scheduled_status" != "200" ]]; then
   exit 1
 fi
 
-echo "D1 integration passed: migrations + seed + bound reads + paid-order write/read + cron handler"
+# Verify the built Worker's standalone admin flow against an isolated credential.
+admin_origin="http://127.0.0.1:$test_port"
+admin_cookies="$state_dir/admin-cookies.txt"
+admin_password="local-integration-password"
+admin_hash="$(bun -e 'import { hashPassword } from "./src/features/auth/password.ts"; console.log(await hashPassword(process.argv[1]));' "$admin_password")"
+bunx wrangler d1 execute DB --local --persist-to "$state_dir" \
+  --command "INSERT INTO settings (key, value) VALUES ('admin_password_hash', '$admin_hash');" >/dev/null
+
+admin_redirect="$(curl --max-time 30 --silent --output /dev/null --write-out '%{http_code} %{redirect_url}' "$admin_origin/admin")"
+if [[ "$admin_redirect" != "303 $admin_origin/admin/login" ]]; then
+  echo "D1 integration failed: anonymous admin request did not redirect to sign-in" >&2
+  exit 1
+fi
+
+admin_api_status="$(curl --max-time 30 --silent --output /dev/null --write-out '%{http_code}' "$admin_origin/api/admin/products")"
+if [[ "$admin_api_status" != "401" ]]; then
+  echo "D1 integration failed: anonymous admin API returned HTTP $admin_api_status" >&2
+  exit 1
+fi
+
+failed_login="$(curl --max-time 30 --silent --output /dev/null --write-out '%{http_code}' \
+  -H "origin: $admin_origin" --data 'password=incorrect' "$admin_origin/admin/login")"
+if [[ "$failed_login" != "401" ]]; then
+  echo "D1 integration failed: incorrect admin password returned HTTP $failed_login" >&2
+  exit 1
+fi
+
+admin_login="$(curl --max-time 30 --silent --output /dev/null --write-out '%{http_code} %{redirect_url}' \
+  --cookie-jar "$admin_cookies" -H "origin: $admin_origin" \
+  --data-urlencode "password=$admin_password" "$admin_origin/admin/login")"
+if [[ "$admin_login" != "303 $admin_origin/admin" ]]; then
+  echo "D1 integration failed: standalone admin login did not redirect to the dashboard" >&2
+  exit 1
+fi
+curl --max-time 30 --fail --silent --show-error --output /dev/null \
+  --cookie "$admin_cookies" "$admin_origin/admin"
+
+admin_logout="$(curl --max-time 30 --silent --output /dev/null --write-out '%{http_code} %{redirect_url}' \
+  --cookie "$admin_cookies" --cookie-jar "$admin_cookies" \
+  -H "origin: $admin_origin" --data '' "$admin_origin/admin/logout")"
+after_logout="$(curl --max-time 30 --silent --output /dev/null --write-out '%{http_code}' \
+  --cookie "$admin_cookies" "$admin_origin/api/admin/products")"
+if [[ "$admin_logout" != "303 $admin_origin/admin/login" || "$after_logout" != "401" ]]; then
+  echo "D1 integration failed: standalone admin logout did not clear the session" >&2
+  exit 1
+fi
+
+echo "D1 integration passed: migrations + seed + bound reads + paid-order write/read + cron handler + standalone admin"

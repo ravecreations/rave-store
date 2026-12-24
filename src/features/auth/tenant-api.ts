@@ -55,6 +55,7 @@ export async function tenantApiFetch(
   const forwarded = new Request(targetUrl, {
     method,
     headers,
+    signal: request.signal,
     ...(body === undefined ? {} : { body }),
     redirect: "manual",
   });
