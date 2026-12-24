@@ -2,8 +2,9 @@
 #
 # Reset a store's DATA back to a fresh install — WITHOUT destroying or reprovisioning
 # the instance. Empties every app table (products, orders, customers, categories,
-# images metadata) AND the settings table — which clears all dashboard config, the
-# encrypted provider keys — so the setup wizard reappears.
+# image metadata) and clears dashboard settings and encrypted provider keys, so
+# the setup wizard reappears. A deployed store retains its admin password hash
+# so the operator can still sign in and finish setup.
 # The D1 database, R2 bucket, Worker, and current deploy all stay; the schema and
 # migration history are untouched (no re-migrate needed). Re-seed demo data with
 # --seed.
@@ -13,7 +14,7 @@
 #   --seed:   load ./seed.sql after clearing.
 #   --yes:    skip the confirmation prompt.
 #
-# ⚠  IRREVERSIBLE — deletes ALL products, orders, and settings in the target store.
+# ⚠  IRREVERSIBLE — deletes products, orders, settings, and provider keys.
 #    Note: R2 image blobs are left (orphaned, harmless — overwritten on re-upload).
 set -euo pipefail
 
@@ -32,11 +33,20 @@ done
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 W="bunx wrangler"
-if [[ "$REMOTE" == "1" ]]; then TARGET="--remote"; WHERE="DEPLOYED"; else TARGET="--local"; WHERE="local"; fi
+SETTINGS_FILTER=""
+if [[ "$REMOTE" == "1" ]]; then
+  TARGET="--remote"
+  WHERE="DEPLOYED"
+  SETTINGS_FILTER=" WHERE key <> 'admin_password_hash'"
+else
+  TARGET="--local"
+  WHERE="local"
+fi
 
 if [[ "$YES" != "1" ]]; then
-  echo "This empties ALL products, orders, and settings (config and provider keys)"
+  echo "This clears products, orders, dashboard settings, and provider keys"
   echo "in the $WHERE store. The instance (D1/R2/Worker/deploy) stays."
+  if [[ "$REMOTE" == "1" ]]; then echo "The deployed admin password stays active."; fi
   read -rp "Reset the $WHERE store to a fresh install? [y/N] " ans
   [[ "$ans" == "y" || "$ans" == "Y" ]] || { echo "aborted."; exit 0; }
 fi
@@ -56,7 +66,7 @@ DELETE FROM pending_payments;
 DELETE FROM orders;
 DELETE FROM products;
 DELETE FROM categories;
-DELETE FROM settings;
+DELETE FROM settings${SETTINGS_FILTER};
 "
 
 echo "▸ Clearing the $WHERE store…"
@@ -70,4 +80,8 @@ if [[ "$SEED" == "1" ]]; then
     || echo "  (--seed given but ./seed.sql not found — skipped)"
 fi
 
-echo "✓ $WHERE store reset to a fresh install. Configure standalone admin access, then open /admin/setup."
+if [[ "$REMOTE" == "1" ]]; then
+  echo "✓ $WHERE store reset. Sign in and open /admin/setup."
+else
+  echo "✓ $WHERE store reset. Use bun run dev and /admin/setup to set up the local store."
+fi

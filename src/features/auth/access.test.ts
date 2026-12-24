@@ -95,6 +95,14 @@ describe('verifyAccessJwt', () => {
     expect(await verifyAccessJwt('only-one-part', { teamDomain: TEAM, aud: AUD })).toBeNull();
   });
 
+  it.each(['', 'invalid encoding'])('rejects an invalid signature segment before requesting keys (%j)', async (signature) => {
+    const header = b64urlJson({ alg: 'RS256', kid: KID });
+    const claims = b64urlJson(payload());
+    const jwt = `${header}.${claims}.${signature}`;
+    await expect(verifyAccessJwt(jwt, { teamDomain: TEAM, aud: AUD })).resolves.toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it('accepts aud as an array containing the tag', async () => {
     const jwt = await signJwt(payload({ aud: ['other', AUD] }));
     const id = await verifyAccessJwt(jwt, { teamDomain: TEAM, aud: AUD });

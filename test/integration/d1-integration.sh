@@ -753,7 +753,23 @@ fi
 
 admin_hash="$(bun -e 'import { hashPassword } from "./src/features/auth/password.ts"; console.log(await hashPassword(process.argv[1]));' "$admin_password")"
 bunx wrangler d1 execute DB --local --persist-to "$state_dir" \
-  --command "INSERT INTO settings (key, value) VALUES ('admin_password_hash', '$admin_hash');" >/dev/null
+  --command "INSERT INTO settings (key, value) VALUES ('admin_password_hash', '$admin_hash'), ('turnstile_enabled', '1');" >/dev/null
+
+missing_site_key="$(curl --max-time 30 --silent --output /dev/null --write-out '%{http_code}' "$admin_origin/admin/login")"
+if [[ "$missing_site_key" != "503" ]]; then
+  echo "D1 integration failed: admin sign-in with incomplete Turnstile settings returned HTTP $missing_site_key" >&2
+  exit 1
+fi
+bunx wrangler d1 execute DB --local --persist-to "$state_dir" \
+  --command "INSERT INTO settings (key, value) VALUES ('turnstile_site_key', '1x00000000000000000000AA');" >/dev/null
+missing_widget_secret="$(curl --max-time 30 --silent --output /dev/null --write-out '%{http_code}' \
+  -H "origin: $admin_origin" --data-urlencode "password=$admin_password" "$admin_origin/admin/login")"
+if [[ "$missing_widget_secret" != "503" ]]; then
+  echo "D1 integration failed: admin sign-in without a required Turnstile secret returned HTTP $missing_widget_secret" >&2
+  exit 1
+fi
+bunx wrangler d1 execute DB --local --persist-to "$state_dir" \
+  --command "DELETE FROM settings WHERE key IN ('turnstile_enabled', 'turnstile_site_key');" >/dev/null
 
 admin_redirect="$(curl --max-time 30 --silent --output /dev/null --write-out '%{http_code} %{redirect_url}' "$admin_origin/admin")"
 if [[ "$admin_redirect" != "303 $admin_origin/admin/login" ]]; then
@@ -781,8 +797,18 @@ if [[ "$admin_login" != "303 $admin_origin/admin" ]]; then
   echo "D1 integration failed: standalone admin login did not redirect to the dashboard" >&2
   exit 1
 fi
-curl --max-time 30 --fail --silent --show-error --output /dev/null \
-  --cookie "$admin_cookies" "$admin_origin/admin"
+admin_dashboard_headers="$state_dir/admin-dashboard-headers.txt"
+admin_dashboard_status="$(curl --max-time 30 --silent --show-error --output /dev/null \
+  --dump-header "$admin_dashboard_headers" --write-out '%{http_code}' \
+  --cookie "$admin_cookies" "$admin_origin/admin")"
+if [[ "$admin_dashboard_status" != "200" ]]; then
+  echo "D1 integration failed: signed-in admin dashboard returned HTTP $admin_dashboard_status" >&2
+  exit 1
+fi
+if ! tr -d '\r' <"$admin_dashboard_headers" | grep -qi '^cache-control: private, no-store$'; then
+  echo "D1 integration failed: signed-in admin dashboard was cacheable" >&2
+  exit 1
+fi
 
 admin_logout="$(curl --max-time 30 --silent --output /dev/null --write-out '%{http_code} %{redirect_url}' \
   --cookie "$admin_cookies" --cookie-jar "$admin_cookies" \

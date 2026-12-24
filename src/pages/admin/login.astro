@@ -23,16 +23,26 @@ if (!hash || !signingKey) {
   return new Response('Admin authentication is not configured.', { status: 503 });
 }
 
+const settings = Astro.locals.settings;
+if (!settings || (settings.turnstileEnabled && !settings.turnstileSiteKey)) {
+  // A failed settings read cannot establish that bot protection was disabled.
+  return new Response('Admin sign-in is temporarily unavailable.', { status: 503 });
+}
+
 let error = '';
 if (Astro.request.method === 'POST') {
   const form = await readAuthForm(Astro.request).catch(() => undefined);
   if (form === undefined) return new Response('Invalid sign-in form.', { status: 400 });
   if (form === null) return new Response('Sign-in form is too large.', { status: 413 });
   const password = form.get('password');
-  const turnstileEnabled = Astro.locals.settings?.turnstileEnabled === true;
-  const tsSecret = turnstileEnabled
-    ? await getSecret(env.DB, 'turnstile_secret_key')
-    : null;
+  const turnstileEnabled = settings.turnstileEnabled;
+  let tsSecret: string | null = null;
+  if (turnstileEnabled) {
+    tsSecret = await getSecret(env.DB, 'turnstile_secret_key').catch(() => null);
+    if (!tsSecret) {
+      return new Response('Admin sign-in is temporarily unavailable.', { status: 503 });
+    }
+  }
   const tsOk = await verifyConfiguredTurnstile(
     turnstileEnabled,
     form.get(TURNSTILE_FIELD)?.toString(),

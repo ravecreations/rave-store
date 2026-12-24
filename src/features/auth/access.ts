@@ -26,6 +26,8 @@ export function clearAccessCache(): void {
 }
 
 function b64urlToBytes(s: string): Uint8Array<ArrayBuffer> {
+  // Compact JWS segments use unpadded base64url. atob alone accepts whitespace.
+  if (!/^[A-Za-z0-9_-]+$/.test(s)) throw new TypeError('Invalid token segment');
   const pad = s.length % 4 === 0 ? '' : '='.repeat(4 - (s.length % 4));
   const bin = atob(s.replace(/-/g, '+').replace(/_/g, '/') + pad);
   const out = new Uint8Array(bin.length);
@@ -93,11 +95,13 @@ export async function verifyAccessJwt(
 
   let header: AccessHeader;
   let payload: AccessPayload;
+  let signature: Uint8Array<ArrayBuffer>;
   try {
     header = decodeSegment<AccessHeader>(h);
     payload = decodeSegment<AccessPayload>(p);
+    signature = b64urlToBytes(s);
   } catch {
-    return null; // not valid base64url JSON
+    return null;
   }
   if (header?.alg !== 'RS256' || typeof header.kid !== 'string' || !header.kid || !payload) {
     return null;
@@ -115,12 +119,11 @@ export async function verifyAccessJwt(
   )) return null;
 
   const signed = new TextEncoder().encode(`${h}.${p}`);
-  const sig = b64urlToBytes(s);
   const verifyWith = async (keys: Jwk[]): Promise<boolean> => {
     const jwk = keys.find((k) => k.kid === header.kid);
     if (!jwk) return false;
     const key = await importVerifyKey(jwk);
-    return crypto.subtle.verify({ name: 'RSASSA-PKCS1-v1_5' }, key, sig, signed);
+    return crypto.subtle.verify({ name: 'RSASSA-PKCS1-v1_5' }, key, signature, signed);
   };
 
   let keys = await fetchKeys(opts.teamDomain, false);

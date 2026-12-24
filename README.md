@@ -181,6 +181,8 @@ After configuring admin access, sign in to finish store setup and paste payment 
 
 The shop protects both `/admin` and `/api/admin`. With a D1 `admin_password_hash` and the Worker’s `AUTH_SECRET` configured, sign in at `/admin/login` with the shop password. The shop signs its own host-only admin session cookie. Existing D1 password hashes remain usable. Optional Turnstile lives in **Admin → Settings → Bot protection**.
 
+A remote data reset preserves the existing admin password so the operator can sign in and complete setup again.
+
 On a fresh production database, provision the admin password hash through a trusted database connection using the format produced by `src/features/auth/password.ts`. Alternatively, configure a Cloudflare Access application protecting both admin route families and set `CF_ACCESS_TEAM_DOMAIN` and `CF_ACCESS_AUD` on the Worker. The Worker uses Access when password authentication is unconfigured. With neither mode configured, production admin returns an unavailable response, including on `/admin/setup`.
 
 For local development, `astro dev` bypasses the gate and lets you create the first local password in `/admin/setup`. Production preview enforces the gate. Customer accounts still use the shop's separate magic-link flow with `AUTH_SECRET`.

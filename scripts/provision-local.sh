@@ -10,7 +10,7 @@
 #
 #   Usage:  scripts/provision-local.sh [--seed] [--no-build]
 #   --seed:     load ./seed.sql after migrating.
-#   --no-build: skip `astro build` (reuse the existing dist/ — faster reruns).
+#   --no-build: skip `astro build` (reuse the existing Worker build).
 #
 # Auto-generates SECRETS_KEK + AUTH_SECRET into .dev.vars if missing (idempotent),
 # so the encrypted key vault and customer account sessions work locally.
@@ -31,11 +31,11 @@ done
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 W="bunx wrangler"
-GEN="dist/server/wrangler.json"        # adapter-generated config (has main + bindings)
+GEN=".cloudflare/output/v1/workers/default/worker.config.json"
 
 # Locally there's no Worker secret store — secrets come from .dev.vars. Generate the
 # two the store needs (SECRETS_KEK encrypts the D1 key vault; AUTH_SECRET signs
-# customer sessions) if they're not already set. Idempotent: never overwrites an
+# admin and customer sessions) if they're not already set. Never overwrites an
 # existing value. .dev.vars is gitignored, so these stay on your machine.
 ensure_devvar() {
   local name="$1"
@@ -66,7 +66,7 @@ if [[ "$SEED" == "1" ]]; then
     || echo "  (--seed given but ./seed.sql not found — skipped)"
 fi
 
-cat <<EOF
+cat <<'EOF'
 
 ✓ Local store ready (this repo).
 
