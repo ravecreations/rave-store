@@ -9,7 +9,8 @@ const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 function isAccountMutation(pathname: string): boolean {
   return (
-    pathname.startsWith("/admin/v1/auth/") ||
+    pathname === "/admin/login" ||
+    pathname === "/admin/setup" ||
     pathname === "/admin/logout" ||
     pathname === "/account/logout"
   );

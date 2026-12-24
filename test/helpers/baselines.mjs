@@ -33,11 +33,7 @@ const REQUEST_TIMEOUT_MS = 30_000;
  *   /account, /account/login          baseline their 303. Accounts require a
  *                                     configured email provider in the encrypted
  *                                     vault, which the fixture cannot mint.
- *   /admin/login                      baselines the shared-identity sign-in form.
- *                                     A production preview without a configured
- *                                     tenant key shows the unavailable notice.
- *
- * Those four still render the shared shell in production, so they stay on the
+ * Those pages still render the shared shell in production, so they stay on the
  * manual visual-review list. The redirect itself is worth pinning: a changed
  * status or Location is a routing regression regardless of markup.
  *
@@ -49,6 +45,8 @@ const REQUEST_TIMEOUT_MS = 30_000;
  *                                     effect of taking a baseline, with a random
  *                                     token that could never compare equal.
  *                                     Its shell needs a configured rail.
+ *   /admin/login                    exercises the standalone password form in
+ *                                     the clean-room D1 integration suite.
  */
 export const ROUTES = [
   // Browse surfaces (product cards).
@@ -75,7 +73,6 @@ export const ROUTES = [
   { name: "payment-setup", path: "/payment-setup" },
   { name: "account", path: "/account" },
   { name: "account-login", path: "/account/login" },
-  { name: "admin-login", path: "/admin/login" },
 ];
 
 /**

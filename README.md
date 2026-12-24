@@ -102,7 +102,7 @@ bun run provision:local -- --seed
 bun run dev                        # http://localhost:4321
 ```
 
-Storefront is at `/`, admin at `/admin`. `astro dev` bypasses the production gate and opens the local setup wizard; a production preview requires the shared R5 Industries tenant identity and authorization configuration before staff can sign in. There are no provider secrets to fill in by hand: payment/email/Turnstile keys are pasted in **Admin → Settings** and stored encrypted in D1 (see [Settings](#settings)). Granular scripts also exist (`db:migrate`, `db:seed`), `bun run preview` runs the built worker in prod-mode (admin gate active), and `bun run destroy:local` resets the local store.
+Storefront is at `/`, admin at `/admin`. Use `bun run dev` and `/admin/setup` to create a password in the local database, then use `bun run preview` to test sign-in with the production gate active. Payment, email, and Turnstile keys are pasted in **Admin → Settings** and stored encrypted in D1 (see [Settings](#settings)). Granular scripts also exist (`db:migrate`, `db:seed`), and `bun run destroy:local` resets the local store.
 
 ### Tests
 
@@ -112,7 +112,7 @@ bun run test:watch
 bun run test:d1   # fresh migrations + seed + built Worker against isolated D1
 ```
 
-Covers the pure functions — `slugify`, the FTS search sanitizer + edit-distance, `parseProductForm`, image validation, cart counting, reservation target aggregation, the order-number scheme, the tenant identity request adapter, pagination clamping, and the whitelisted `orderByClause` sort builders (the SQL-injection boundary for sortable tables). `bun run test:d1` adds clean-room D1 gates for reservation concurrency/release/settlement/legacy compatibility, then boots the production Worker against an isolated database and runs a demo checkout through paid-order settlement and confirmation. `bun run verify` runs both suites, full Astro diagnostics, the production build, and the MCP typecheck/deployment dry run.
+Covers the pure functions — `slugify`, the FTS search sanitizer + edit-distance, `parseProductForm`, image validation, cart counting, reservation target aggregation, the order-number scheme, admin password and session checks, pagination clamping, and the whitelisted `orderByClause` sort builders (the SQL-injection boundary for sortable tables). `bun run test:d1` adds clean-room D1 gates for reservation concurrency/release/settlement/legacy compatibility, then boots the production Worker against an isolated database and runs a demo checkout through paid-order settlement and confirmation. `bun run verify` runs both suites, full Astro diagnostics, the production build, and the MCP typecheck/deployment dry run.
 
 ### Testing payments locally
 
@@ -132,7 +132,7 @@ The order shows up in `/admin` (and in D1: `bunx wrangler d1 execute minshop-db 
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/ddyy/minshop)
 
-Forks the repo, provisions D1 plus separate R2 buckets for public images (`minshop-images`) and private deliverables (`minshop-files`), applies migrations, and deploys the free-plan default. The files bucket must stay private: never enable r2.dev or attach a custom domain. Before finishing onboarding at `/admin/setup`, register the site's verified domain and owner membership with the R5 Industries tenant service, then configure `R5I_TENANT_PUBLIC_KEY`. Cloudflare Images, semantic search, and Cloudflare Email are opt-in; their bindings are commented in `wrangler.jsonc`.
+Forks the repo, provisions D1 plus separate R2 buckets for public images (`minshop-images`) and private deliverables (`minshop-files`), applies migrations, and deploys the free-plan default. Keep the files bucket private. Configure standalone admin access as described below before finishing onboarding at `/admin/setup`. Cloudflare Images, semantic search, and Cloudflare Email are opt-in; their bindings are commented in `wrangler.jsonc`.
 
 **Fields the deploy form shows:**
 
@@ -175,17 +175,15 @@ openssl rand -base64 32 | bunx wrangler secret put SECRETS_KEK   # encrypts the 
 bun run deploy                     # migrate, build, deploy, then purge shared cache if enabled
 ```
 
-Then open the site. Before staff can use `/admin`, register its verified hostname as a tenant domain in R5 Industries, add each staff member to that tenant, and set the origin-bound `R5I_TENANT_PUBLIC_KEY` in `.dev.vars` locally or the Worker secret store in production. After signing in with a one-time email link, the operator can finish the store setup and paste payment keys in **Settings → Payments**. Finally point a **production Stripe webhook** at `https://<your-host>/api/webhook/stripe` (events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, and `charge.refunded`; async success fulfils delayed methods, failure/expiry releases held inventory, and `charge.refunded` keeps refunds made in the Stripe Dashboard — including partial ones — in sync with your order totals) and paste its `whsec_…` signing secret in the same card. Tear an instance down with `bun run destroy:cf <slug>`; reset its data in place with `bun run reset:remote`.
+After configuring admin access, sign in to finish store setup and paste payment keys in **Settings → Payments**. Finally point a **production Stripe webhook** at `https://<your-host>/api/webhook/stripe` (events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, and `charge.refunded`; async success fulfils delayed methods, failure/expiry releases held inventory, and `charge.refunded` keeps refunds made in the Stripe Dashboard — including partial ones — in sync with your order totals) and paste its `whsec_…` signing secret in the same card. Tear an instance down with `bun run destroy:cf <slug>`; reset its data in place with `bun run reset:remote`.
 
 ## Admin auth
 
-Both `/admin/*` and `/api/admin/*` require a verified session from R5 Industries Identity and an owner or manager decision from R5 Industries Authorization. Staff sign in at `/admin/login` with a one-time email link; no site-local admin password or shared staff password is stored in this shop. The API Worker validates the tenant using the website's verified domain or its origin-bound public key, then checks central tenant membership on every protected request. Sessions use a host-only `r5i_session` cookie on the store domain.
+The shop protects both `/admin` and `/api/admin`. With a D1 `admin_password_hash` and the Worker’s `AUTH_SECRET` configured, sign in at `/admin/login` with the shop password. The shop signs its own host-only admin session cookie. Existing D1 password hashes remain usable. Optional Turnstile lives in **Admin → Settings → Bot protection**.
 
-Before enabling staff login, register the site's exact HTTPS hostname with the R5 Industries tenant, issue a public tenant key restricted to that origin, and add staff as tenant members. Put the public selector in `R5I_TENANT_PUBLIC_KEY` in ignored `.dev.vars` for local Workers preview or the Worker secret store for deployment. This key only selects a tenant and validates the browser origin; it is not an authorization credential. Cross-account sites call `https://api.r5.industries`; same-account deployments may bind `API_SERVICE` to `r5i-api` to avoid the public hop.
+On a fresh production database, provision the admin password hash through a trusted database connection using the format produced by `src/features/auth/password.ts`. Alternatively, configure a Cloudflare Access application protecting both admin route families and set `CF_ACCESS_TEAM_DOMAIN` and `CF_ACCESS_AUD` on the Worker. The Worker uses Access when password authentication is unconfigured. With neither mode configured, production admin returns an unavailable response, including on `/admin/setup`.
 
-The Rave Store `/console` route adapts the shared auth gateway's callback to `/admin`. `/admin/setup` is protected by the same identity and authorization checks as the rest of the admin. `astro dev` continues to bypass the production gate for local UI work; customer accounts remain a separate local magic-link flow and still use `AUTH_SECRET`.
-
-Optional Turnstile on the local admin login form remains available from **Admin → Settings → Bot protection**. The shared gateway also rate-limits sign-in requests. Admin APIs return 401 for missing sessions and 403 for users without an owner or manager role. `AUTH_SECRET` continues to support customer accounts and signed cache purges; it is no longer part of staff authentication.
+For local development, `astro dev` bypasses the gate and lets you create the first local password in `/admin/setup`. Production preview enforces the gate. Customer accounts still use the shop's separate magic-link flow with `AUTH_SECRET`.
 
 The Worker applies native edge rate limits to anonymous sign-in POSTs (10/minute per store, route, and connecting client), checkout/invoice POSTs (20/minute), and cache-missing public searches (60/minute). Search input is normalized and capped at 200 characters before FTS or Workers AI sees it; instances that enable Workers Caching keep public catalog/search responses for up to 10 minutes. Webhooks and authenticated admin APIs are deliberately excluded; provider signatures and the admin gate protect those paths without disrupting legitimate retries or bulk administration. The limits are declared as `AUTH_RATE_LIMITER`, `CHECKOUT_RATE_LIMITER`, and `SEARCH_RATE_LIMITER` bindings in the provisioning template; existing manually maintained Wrangler configs need the same `ratelimits` block.
 
@@ -333,7 +331,7 @@ src/
   store.config.ts            per-store build-time overrides
   layouts/Layout.astro
   features/
-    auth/       tenant admin identity, customer sessions, Turnstile
+    auth/       admin passwords, signed sessions, Cloudflare Access, customer sessions, Turnstile
     media/      the shared file library — the only feature that deletes objects
     pages/      Markdown pages: rendering, slugs, layout presets, save/media sync
     products/   catalog data, forms, inventory, image handling

@@ -32,8 +32,8 @@ const storeName = Astro.locals.settings?.storeName ?? config.storeName;
 // Nudge to finish first-run setup — except while on the wizard itself.
 const showSetupNudge =
   !Astro.locals.settings?.setupComplete && Astro.url.pathname !== '/admin/setup';
-// The shared identity session is validated by middleware for every protected request.
-const showLogout = Astro.locals.adminAuthenticated === true;
+// Only the standalone password flow creates a session that this shop can clear.
+const showLogout = Astro.locals.adminAuthenticated === true && Astro.cookies.has('admin_session');
 const pageTitle = title ? `${title} — ${storeName} admin` : `${storeName} admin`;
 // Configuration that fails closed blocks checkout for physical orders, and the only
 // other signal is a Worker log nobody is watching. Surface it on EVERY admin page,

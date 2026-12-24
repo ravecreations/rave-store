@@ -18,8 +18,7 @@ import {
   PRODUCT_STOCK_OPTIONS,
 } from '../../../features/products/filter';
 
-// Auth: /admin + /api/admin are gated by shared tenant identity and authorization
-// checks in src/middleware.ts; see README → Admin auth.
+// Auth: /admin and /api/admin are gated by src/middleware.ts. See README → Admin auth.
 
 const sort = Astro.url.searchParams.get('sort');
 const dir = Astro.url.searchParams.get('dir');

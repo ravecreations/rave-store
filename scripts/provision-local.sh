@@ -75,8 +75,8 @@ cat <<EOF
     bun run preview                 # add -- --port N for a custom port
 
   Then: http://localhost:8787/
-  Admin preview requires a registered R5 Industries tenant and R5I_TENANT_PUBLIC_KEY
-  in .dev.vars. For UI-only work, use `bun run dev` (its admin gate is bypassed).
+  To test password sign-in in preview, first use `bun run dev` and /admin/setup
+  to create an admin password in the local database. Preview enforces the gate.
   Reset local data:  bun run destroy:local
   Another store:     copy this repo to another directory and run provision:local there
 EOF

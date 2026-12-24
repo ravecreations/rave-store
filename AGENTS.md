@@ -97,7 +97,7 @@ src/
     shipping/  calculator (zones + ShippingCalculator port)
     storage/   provider (port) · r2 · index (factory)
     email/     provider (port) · resend · cloudflare · index (factory) · orderConfirmation
-    auth/      tenant-api · tenant-identity · customer session · turnstile · Turnstile.astro
+    auth/      admin password · signed session · Cloudflare Access · customer session · Turnstile
     catalog/   serialize · http  (public API shapes for /api/products)
     cart/ categories/ customers/ media/ pages/
   pages/
@@ -152,7 +152,7 @@ To swap/add a provider, write one adapter file + wire the factory:
    currency math (handles JPY/BHD, not just 2-decimal).
 8. **Tests stay pure.** A `*.test.ts` must NOT import `cloudflare:workers` (vitest
    can't load it). Keep DB/env logic out of unit-tested modules — pass `db` and
-   secrets as params (see `lightning/rate.ts`, `auth/tenant-identity.ts`).
+   secrets as params (see `lightning/rate.ts`, `auth/session.ts`).
 9. **Public routes are plural for browsable collections** — `/products/<slug>`,
    `/categories/<slug>` — matching the admin (`/admin/products`), the JSON API
    (`/api/products/<slug>`), and the feature directories. Token-addressed single
@@ -231,8 +231,8 @@ These cost afternoons. Most are in the README "Gotchas" section too.
 - **Admin auth only enforces in production mode.** `astro dev` bypasses the gate
   (so you can't lock yourself out). Test login/middleware with `bun run preview`
   (wrangler dev). On a fresh store the password is set via the `/admin/setup`
-  wizard (hashed in D1) — there is no `ADMIN_PASSWORD` env var; until one is set,
-  `/admin/setup` is open (bootstrap), then the gate locks.
+  wizard under `astro dev` (hashed in local D1). Production setup requires a
+  configured standalone admin password or verified Cloudflare Access.
 - **Lightning settlement = re-poll the node.** The webhook is an untrusted nudge;
   authority is `backend.getIncoming()`. Don't trust a webhook to mark paid.
 - **Webhooks need `constructEventAsync`** (Stripe) — the sync verifier uses Node

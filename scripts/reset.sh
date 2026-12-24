@@ -70,4 +70,4 @@ if [[ "$SEED" == "1" ]]; then
     || echo "  (--seed given but ./seed.sql not found — skipped)"
 fi
 
-echo "✓ $WHERE store reset to a fresh install. Sign in through tenant identity, then open /admin/setup."
+echo "✓ $WHERE store reset to a fresh install. Configure standalone admin access, then open /admin/setup."

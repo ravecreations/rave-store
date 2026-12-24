@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { accessGateDecision } from './accessGate';
 
 describe('accessGateDecision', () => {
-  it('allows first-run bootstrap only when Access is entirely unconfigured', () => {
-    expect(accessGateDecision(null, undefined, undefined)).toEqual({ action: 'bootstrap' });
+  it('reports when Access is entirely unconfigured', () => {
+    expect(accessGateDecision(null, undefined, undefined)).toEqual({ action: 'unconfigured' });
   });
 
   it('fails closed when configured Access receives no assertion', () => {

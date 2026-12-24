@@ -24,7 +24,6 @@ export function rateLimitBucket(
   if (method !== "POST") return null;
   if (
     pathname === "/admin/login" ||
-    pathname === "/admin/v1/auth/magic-link" ||
     pathname === "/account/login" ||
     pathname === "/account/verify"
   )
@@ -43,8 +42,7 @@ export function rateLimitBucket(
  */
 export function anonymousRateLimitKey(request: Request, pathname: string): string {
   const client = request.headers.get("cf-connecting-ip")?.trim() || "unknown-client";
-  const route = pathname === "/admin/v1/auth/magic-link" ? "/admin/login" : pathname;
-  return `${new URL(request.url).hostname}:${route}:${client}`;
+  return `${new URL(request.url).hostname}:${pathname}:${client}`;
 }
 
 export async function checkRateLimit(

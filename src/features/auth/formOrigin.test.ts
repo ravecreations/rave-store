@@ -60,8 +60,9 @@ describe("isForbiddenFormOrigin", () => {
     "/account/logout/",
     "/admin/logout",
     "/admin/logout/",
-    "/admin/v1/auth/logout",
-    "/admin/v1/auth/magic-link",
+    "/admin/login",
+    "/admin/login/",
+    "/admin/setup",
   ])("requires the storefront origin for JSON mutations at %s", (path) => {
     const target = new globalThis.URL(path, URL);
     expect(

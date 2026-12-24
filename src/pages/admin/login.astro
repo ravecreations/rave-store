@@ -5,21 +5,30 @@ import Layout from '../../layouts/Layout.astro';
 import { verifyConfiguredTurnstile, TURNSTILE_FIELD } from '../../features/auth/turnstile';
 import { getSecret } from '../../features/secrets/store';
 import Turnstile from '../../features/auth/Turnstile.astro';
-import { tenantApiFetch } from '../../features/auth/tenant-api';
+import { MAX_ADMIN_PASSWORD_LENGTH, adminPasswordHash, setAdminSession } from '../../features/auth/admin';
+import { verifyPassword } from '../../features/auth/password';
 import { readAuthForm } from '../../features/http/requestBody';
-
-let error = Astro.url.searchParams.get('signin') === 'invalid'
-  ? 'That sign-in link is invalid or has expired. Request a new one.'
-  : '';
-let sent = false;
 
 if (Astro.locals.adminAuthenticated) return Astro.redirect('/admin', 303);
 
+let hash: string | null;
+try {
+  hash = await adminPasswordHash(env.DB);
+} catch {
+  return new Response('Admin sign-in is temporarily unavailable.', { status: 503 });
+}
+if (!hash && import.meta.env.DEV) return Astro.redirect('/admin/setup', 303);
+const signingKey = env.AUTH_SECRET;
+if (!hash || !signingKey) {
+  return new Response('Admin authentication is not configured.', { status: 503 });
+}
+
+let error = '';
 if (Astro.request.method === 'POST') {
   const form = await readAuthForm(Astro.request).catch(() => undefined);
   if (form === undefined) return new Response('Invalid sign-in form.', { status: 400 });
   if (form === null) return new Response('Sign-in form is too large.', { status: 413 });
-  const email = String(form.get('email') ?? '').trim();
+  const password = form.get('password');
   const turnstileEnabled = Astro.locals.settings?.turnstileEnabled === true;
   const tsSecret = turnstileEnabled
     ? await getSecret(env.DB, 'turnstile_secret_key')
@@ -33,56 +42,21 @@ if (Astro.request.method === 'POST') {
 
   if (!tsOk) {
     error = 'Verification failed — please try again.';
-  } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 320) {
-    error = 'Enter a valid email address.';
+  } else if (typeof password === 'string' && password.length > 0 &&
+      password.length <= MAX_ADMIN_PASSWORD_LENGTH && await verifyPassword(password, hash)) {
+    await setAdminSession(Astro.cookies, signingKey, hash, Astro.url.protocol === 'https:');
+    return Astro.redirect('/admin', 303);
   } else {
-    try {
-      const forwarded = new Request(Astro.request.url, {
-        method: 'POST',
-        headers: new Headers(Astro.request.headers),
-      });
-      const response = await tenantApiFetch(
-        forwarded,
-        env,
-        '/admin/v1/auth/magic-link',
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email }),
-        },
-      );
-      sent = response.status === 202;
-      if (!sent) error = response.status === 503
-        ? 'Sign-in is temporarily unavailable. Please try again later.'
-        : 'Unable to send a sign-in link. Please try again.';
-    } catch {
-      error = 'Sign-in is temporarily unavailable. Please try again later.';
-    }
+    error = 'Incorrect password.';
   }
+  Astro.response.status = 401;
 }
 
 ---
 
 <Layout title="Admin login">
   <div class="mx-auto max-w-sm py-10">
-    <h1 class="mb-2 text-2xl font-bold">Admin sign in</h1>
-    <p class="mb-6 text-sm text-gray-500">Enter your tenant account email and we’ll send a one-time sign-in link.</p>
-
-    {
-      sent && (
-        <p class="mb-4 rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-800">
-          If this email has access to the store, a sign-in link is on its way.
-        </p>
-      )
-    }
-
-    {
-      Astro.locals.authServiceUnavailable && !error && (
-        <p class="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-          Tenant sign-in is not configured or is temporarily unavailable.
-        </p>
-      )
-    }
+    <h1 class="mb-6 text-2xl font-bold">Admin sign in</h1>
 
     {
       error && (
@@ -94,14 +68,14 @@ if (Astro.request.method === 'POST') {
 
     <form method="POST" action="/admin/login" class="space-y-4">
       <label class="block text-sm">
-        <span class="mb-1 block font-medium">Email</span>
+        <span class="mb-1 block font-medium">Password</span>
         <input
-          type="email"
-          name="email"
+          type="password"
+          name="password"
           required
           autofocus
-          autocomplete="email"
-          maxlength="320"
+          autocomplete="current-password"
+          maxlength={MAX_ADMIN_PASSWORD_LENGTH}
           class="w-full rounded-md border border-gray-200 px-3 py-2"
         />
       </label>
@@ -114,7 +88,7 @@ if (Astro.request.method === 'POST') {
         type="submit"
         class="w-full rounded-md bg-brand px-4 py-2.5 font-medium text-white hover:bg-brand-hover"
       >
-        Email me a sign-in link
+        Sign in
       </button>
     </form>
   </div>

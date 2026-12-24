@@ -44,7 +44,7 @@ export async function verifyPassword(password: string, stored: string): Promise<
   const parts = stored.split('$');
   if (parts.length !== 4 || parts[0] !== 'pbkdf2') return false;
   const iterations = Number(parts[1]);
-  if (!Number.isInteger(iterations) || iterations < 1) return false;
+  if (!Number.isInteger(iterations) || iterations < 1 || iterations > 1_000_000) return false;
   let salt: Uint8Array<ArrayBuffer>;
   let expected: Uint8Array;
   try {
@@ -53,8 +53,8 @@ export async function verifyPassword(password: string, stored: string): Promise<
   } catch {
     return false;
   }
+  if (salt.length !== SALT_BYTES || expected.length !== KEY_BYTES) return false;
   const actual = await derive(password, salt, iterations);
-  if (actual.length !== expected.length) return false;
   let diff = 0;
   for (let i = 0; i < actual.length; i++) diff |= actual[i] ^ expected[i];
   return diff === 0;

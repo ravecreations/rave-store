@@ -98,10 +98,9 @@ cat <<EOF
     bunx wrangler secret put STRIPE_SECRET_KEY      --name $SLUG
     bunx wrangler secret put STRIPE_WEBHOOK_SECRET  --name $SLUG
 
-  Admin auth: register this site's verified hostname and staff membership with the
-  R5 Industries tenant service, then set R5I_TENANT_PUBLIC_KEY in the Worker secret
-  store. Staff sign in with one-time email links; the store setup wizard is protected
-  by the same tenant membership check.
+  Admin auth: provision the shop's admin password hash through a trusted operator
+  database connection, or configure Cloudflare Access for the admin routes. The
+  setup wizard requires admin authentication in production.
 
   Then open the store and finish onboarding at /admin/setup.
   Tear it all down with:  scripts/destroy-cf.sh $SLUG

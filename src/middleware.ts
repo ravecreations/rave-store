@@ -1,13 +1,10 @@
 import { defineMiddleware } from "astro:middleware";
 import type { APIContext, MiddlewareNext } from "astro";
 import { env } from "cloudflare:workers";
-import { tenantApiFetch } from "./features/auth/tenant-api";
-import {
-  authorizeTenantAdmin,
-  getTenantRuntimeSession,
-  type TenantAuthorizationDecision,
-  type TenantRuntimeSession,
-} from "./features/auth/tenant-identity";
+import { ADMIN_SESSION_COOKIE, adminPasswordHash } from "./features/auth/admin";
+import { accessGateDecision } from "./features/auth/accessGate";
+import { verifyAccessJwt } from "./features/auth/access";
+import { verifySession } from "./features/auth/session";
 import { getStoreSettings, parseStoreSettings, STORE_SETTINGS_SQL } from "./features/settings/db";
 import {
   MENU_ITEMS_SQL,
@@ -21,11 +18,7 @@ import { addCacheTags, responseCacheTags } from "./features/cache/tags";
 import { normalizeSearchQuery } from "./features/search/query";
 import { isForbiddenFormOrigin } from "./features/auth/formOrigin";
 
-/**
- * Admin auth gate. The shared API gateway validates the host-only identity session and the
- * authorization service checks the store-management action for the resolved tenant.
- * Local `astro dev` remains open so storefront work does not need a tenant registration.
- */
+/** Both the admin pages and their separate mutation APIs need authentication. */
 function isProtected(pathname: string): boolean {
   return (
     pathname === "/admin" ||
@@ -99,6 +92,7 @@ async function gate(context: APIContext, next: MiddlewareNext): Promise<Response
     ratePath,
     normalizeSearchQuery(context.url.searchParams.get("q") ?? "") !== "",
   );
+  let rateLimitUnavailable = false;
   if (bucket) {
     const limiter =
       bucket === "auth"
@@ -106,6 +100,7 @@ async function gate(context: APIContext, next: MiddlewareNext): Promise<Response
         : bucket === "checkout"
           ? env.CHECKOUT_RATE_LIMITER
           : env.SEARCH_RATE_LIMITER;
+    rateLimitUnavailable = !limiter;
     try {
       if (!(await checkRateLimit(limiter, context.request, ratePath))) {
         console.warn(JSON.stringify({ event: "rate_limited", bucket, path: ratePath }));
@@ -122,72 +117,65 @@ async function gate(context: APIContext, next: MiddlewareNext): Promise<Response
           message: error instanceof Error ? error.message : String(error),
         }),
       );
+      rateLimitUnavailable = true;
     }
   }
 
-  if (
-    path === "/admin/v1/auth/magic-link" ||
-    path === "/admin/v1/auth/verify" ||
-    path === "/admin/v1/auth/logout"
-  ) {
-    if (path !== "/admin/v1/auth/verify" && context.request.method !== "POST") {
-      return new Response("Method not allowed", { status: 405, headers: { Allow: "POST" } });
-    }
-    return tenantApiFetch(context.request, env);
-  }
-
-  if (!isProtected(context.url.pathname)) return next();
-
-  // Local Astro development has no deployed tenant registry or identity service.
+  if (!isProtected(ratePath)) return next();
   if (import.meta.env.DEV) return next();
 
-  const preserveIdentityCookies = (response: Response): void => {
-    const cookies = response.headers.getSetCookie();
-    if (cookies.length > 0) {
-      context.locals.identitySetCookies = [
-        ...(context.locals.identitySetCookies ?? []),
-        ...cookies,
-      ];
-    }
-  };
-
-  let session: TenantRuntimeSession;
+  let hash: string | null;
   try {
-    session = await getTenantRuntimeSession(context.request, env, preserveIdentityCookies);
+    hash = await adminPasswordHash(env.DB);
   } catch {
-    if (path === "/admin/login") {
-      context.locals.authServiceUnavailable = true;
-      return next();
-    }
-    return new Response("Identity service unavailable.", { status: 503 });
+    return new Response("Admin sign-in is temporarily unavailable.", { status: 503 });
   }
 
-  if (!session.authenticated || !session.user) {
-    if (path === "/admin/login") return next();
-    if (path.startsWith("/api/")) {
+  const signingKey = env.AUTH_SECRET;
+  if (hash && signingKey) {
+    const signedIn = await verifySession(
+      context.cookies.get(ADMIN_SESSION_COOKIE)?.value,
+      signingKey,
+      hash,
+      Date.now() / 1000,
+    );
+    if (signedIn) {
+      context.locals.adminAuthenticated = true;
+      if (ratePath === "/admin/login") return context.redirect("/admin", 303);
+      return next();
+    }
+    if (ratePath === "/admin/login") {
+      if (context.request.method === "POST" && rateLimitUnavailable) {
+        return new Response("Admin sign-in is temporarily unavailable.", { status: 503 });
+      }
+      return next();
+    }
+    if (ratePath.startsWith("/api/")) {
       return new Response("Authentication required.", { status: 401 });
     }
     return context.redirect("/admin/login", 303);
   }
 
-  let authorization: TenantAuthorizationDecision;
+  const access = accessGateDecision(
+    context.request.headers.get("Cf-Access-Jwt-Assertion"),
+    env.CF_ACCESS_TEAM_DOMAIN,
+    env.CF_ACCESS_AUD,
+  );
+  if (access.action === "unconfigured") {
+    return new Response("Admin authentication is not configured.", { status: 503 });
+  }
+  if (access.action === "deny") return new Response(access.message, { status: 403 });
+
+  let identity;
   try {
-    authorization = await authorizeTenantAdmin(context.request, env, preserveIdentityCookies);
+    identity = await verifyAccessJwt(access.token, access);
   } catch {
-    return new Response("Authorization service unavailable.", { status: 503 });
+    return new Response("Admin sign-in is temporarily unavailable.", { status: 503 });
   }
+  if (!identity) return new Response("Access denied.", { status: 403 });
 
-  if (!authorization.allowed || !["owner", "manager"].includes(authorization.role ?? "")) {
-    if (path === "/admin/login") {
-      context.locals.authServiceUnavailable = false;
-      return next();
-    }
-    return new Response("Access denied.", { status: 403 });
-  }
-
-  context.locals.adminEmail = session.user.email;
-  context.locals.adminAuthenticated = true;
-  if (path === "/admin/login") return context.redirect("/admin", 303);
+  context.locals.adminEmail = identity.email;
+  if (ratePath === "/admin/login") return context.redirect("/admin", 303);
   return next();
 }
 
@@ -200,17 +188,6 @@ async function route(context: APIContext, next: MiddlewareNext): Promise<Respons
         status: 403,
       })
     : await gate(context, next);
-
-  const identityCookies = context.locals.identitySetCookies ?? [];
-  if (identityCookies.length > 0) {
-    const headers = new Headers(response.headers);
-    for (const cookie of identityCookies) headers.append("Set-Cookie", cookie);
-    response = new Response(response.body, {
-      status: response.status,
-      statusText: response.statusText,
-      headers,
-    });
-  }
 
   // Workers Caching heuristically stores headerless responses, so make every
   // response explicit: only allowlisted public successes/301s are shared.

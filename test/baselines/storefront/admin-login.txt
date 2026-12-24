@@ -1,4 +1,0 @@
-# /admin/login
-status: 200
-cache-control: private, no-store
-

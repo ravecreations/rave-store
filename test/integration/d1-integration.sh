@@ -745,6 +745,12 @@ fi
 admin_origin="http://127.0.0.1:$test_port"
 admin_cookies="$state_dir/admin-cookies.txt"
 admin_password="local-integration-password"
+unconfigured_setup="$(curl --max-time 30 --silent --output /dev/null --write-out '%{http_code}' "$admin_origin/admin/setup")"
+if [[ "$unconfigured_setup" != "503" ]]; then
+  echo "D1 integration failed: unconfigured admin setup returned HTTP $unconfigured_setup" >&2
+  exit 1
+fi
+
 admin_hash="$(bun -e 'import { hashPassword } from "./src/features/auth/password.ts"; console.log(await hashPassword(process.argv[1]));' "$admin_password")"
 bunx wrangler d1 execute DB --local --persist-to "$state_dir" \
   --command "INSERT INTO settings (key, value) VALUES ('admin_password_hash', '$admin_hash');" >/dev/null

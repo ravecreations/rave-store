@@ -26,7 +26,7 @@ interface ImagesBindingMin {
   };
 }
 
-// Extended with shared tenant identity values by src/middleware.ts.
+// Extended with authenticated admin state by src/middleware.ts.
 // Extends the adapter Runtime so `locals.cfContext` (the ExecutionContext) is
 // typed — used for ctx.waitUntil edge-caching in src/pages/images/[...key].ts.
 type CloudflareRuntime = import("@astrojs/cloudflare").Runtime;
@@ -34,8 +34,6 @@ declare namespace App {
   interface Locals extends CloudflareRuntime {
     adminEmail?: string;
     adminAuthenticated?: boolean;
-    authServiceUnavailable?: boolean;
-    identitySetCookies?: string[];
     /** Runtime settings overlay (store name etc.), loaded once per request. */
     settings?: import("./features/settings/db").StoreSettings;
     /** Resolved header/footer navigation, batched with settings so uncached
@@ -47,10 +45,6 @@ declare namespace App {
 declare namespace Cloudflare {
   interface Env {
     DB: import("@cloudflare/workers-types").D1Database;
-    /** Optional same-account service binding; other accounts use the public API host. */
-    API_SERVICE?: { fetch(request: Request): Promise<Response> };
-    /** Origin-bound public tenant selector issued by the R5 Industries API. */
-    R5I_TENANT_PUBLIC_KEY?: string;
     BUCKET: import("@cloudflare/workers-types").R2Bucket;
     FILES: import("@cloudflare/workers-types").R2Bucket;
     // Native edge counters for anonymous credential and paid-provider abuse.
@@ -82,9 +76,9 @@ declare namespace Cloudflare {
     // Set when a custom domain is the sole ingress; fresh workers.dev instances
     // omit it and use their request origin until a custom domain is attached.
     CANONICAL_ORIGIN?: string;
-    // Admin auth is delegated to R5 Industries Identity and Authorization. The public
-    // selector is origin-bound and does not grant access; tenant membership is checked
-    // by the shared authorization service. Set it in .dev.vars or the Worker secret store.
+    // Optional Cloudflare Access alternative to the standalone password.
+    CF_ACCESS_TEAM_DOMAIN?: string;
+    CF_ACCESS_AUD?: string;
     // Cloudflare Turnstile (bot protection on admin login + customer sign-in) is configured
     // in Admin → Settings → Bot protection: enabled + sitekey are D1 settings, the
     // secret is in the encrypted vault. No env vars.
@@ -95,8 +89,7 @@ declare namespace Cloudflare {
     // There are NO provider env vars; two Worker secrets are required below and
     // the cache-purge secret between them is optional.
     //
-    // Customer accounts (config.features.accounts): signs customer magic-link tokens
-    // and sessions. Staff admin sessions belong to the shared identity service.
+    // Signs standalone admin sessions and customer account tokens.
     AUTH_SECRET?: string;
     // Optional dedicated secret for the signed post-deploy cache purge. Prefer
     // this on long-lived instances so deploy access never requires distributing
