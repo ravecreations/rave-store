@@ -54,12 +54,43 @@ beforeEach(async () => {
   );
 });
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 describe('verifyAccessJwt', () => {
   it('accepts a valid token and returns the email', async () => {
     const id = await verifyAccessJwt(await signJwt(payload()), { teamDomain: TEAM, aud: AUD });
     expect(id?.email).toBe('admin@example.com');
+  });
+
+  it('bounds the wait for verification keys and surfaces the fetch timeout', async () => {
+    const signal = AbortSignal.abort(new DOMException('Timed out', 'TimeoutError'));
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(signal);
+    vi.mocked(fetch).mockImplementationOnce(async (_url, options) => {
+      options?.signal?.throwIfAborted();
+      throw new Error('JWKS fetch received no timeout');
+    });
+    const jwt = await signJwt(payload());
+
+    await expect(verifyAccessJwt(jwt, { teamDomain: TEAM, aud: AUD })).rejects.toMatchObject({
+      name: 'TimeoutError',
+    });
+    expect(timeout).toHaveBeenCalledWith(5_000);
+  });
+
+  it('does not cache an unusable key response as a successful lookup', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({ keys: [] }));
+    const jwt = await signJwt(payload());
+
+    await expect(verifyAccessJwt(jwt, { teamDomain: TEAM, aud: AUD })).rejects.toThrow(
+      'Access JWKS response contained no verification keys',
+    );
+    await expect(verifyAccessJwt(jwt, { teamDomain: TEAM, aud: AUD })).resolves.toMatchObject({
+      email: 'admin@example.com',
+    });
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
 
   it('rejects a token signed by a different (forged) key', async () => {

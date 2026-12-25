@@ -455,6 +455,16 @@ node -e '
   if (body.count !== 1) throw new Error(`expected cart count 1, got ${body.count}`);
 ' "$cart_count_json"
 
+# An old cart can still reference a removed product. The marketing site's
+# summary should agree with the lines the checkout can actually resolve.
+stale_cart_cookie="$(node -e 'process.stdout.write("cart=" + encodeURIComponent(JSON.stringify({ v: 2, items: { prod_zzzzzzzzzz: 2 } })))')"
+rave_stale_cart="$(curl --max-time 30 --fail --silent --show-error \
+  --cookie "$stale_cart_cookie" "http://127.0.0.1:$test_port/api/rave/cart")"
+node -e '
+  const { count, subtotal } = JSON.parse(process.argv[1]);
+  if (count !== 0 || subtotal !== null) throw new Error("stale cart line appeared in store summary");
+' "$rave_stale_cart"
+
 cart_fragment="$(curl --max-time 30 --fail --silent --show-error \
   --cookie "$cookie_jar" \
   "http://127.0.0.1:$test_port/partials/cart")"
@@ -498,6 +508,16 @@ if [[ "$demo_page_status" != "200" ]]; then
   echo "D1 integration failed: a demo checkout GET must only display the form (HTTP $demo_page_status)" >&2
   exit 1
 fi
+
+# An explicitly invalid buy-now selector must not substitute items from the cart.
+for path in '/express?product_id=123' '/checkout?method=demo&product_id=123' '/checkout?method=unknown'; do
+  invalid_status="$(curl --max-time 30 --silent --output /dev/null --write-out '%{http_code}' \
+    --cookie "$cookie_jar" "http://127.0.0.1:$test_port$path")"
+  if [[ "$invalid_status" != "400" ]]; then
+    echo "D1 integration failed: invalid browser checkout selector at $path returned HTTP $invalid_status" >&2
+    exit 1
+  fi
+done
 
 for invalid_checkout in '{"items":[null]}' '{"items":[{"slug":"sample-tee","quantity":true}]}' '{"items":[{"slug":"sample-tee","quantity":1}],"method":123}'; do
   invalid_status="$(curl --max-time 30 --silent --output /dev/null --write-out '%{http_code}' \

@@ -19,6 +19,7 @@ interface Jwk {
 // requests in a warm isolate.
 const jwksCache = new Map<string, { keys: Jwk[]; fetchedAt: number }>();
 const JWKS_TTL_MS = 60 * 60 * 1000; // 1 hour
+const JWKS_FETCH_TIMEOUT_MS = 5_000;
 
 /** Test seam: drop the in-memory JWKS cache. */
 export function clearAccessCache(): void {
@@ -43,10 +44,15 @@ async function fetchKeys(teamDomain: string, force: boolean): Promise<Jwk[]> {
   const base = teamDomain.replace(/\/$/, '');
   const cached = jwksCache.get(base);
   if (!force && cached && Date.now() - cached.fetchedAt < JWKS_TTL_MS) return cached.keys;
-  const res = await fetch(`${base}/cdn-cgi/access/certs`);
+  const res = await fetch(`${base}/cdn-cgi/access/certs`, {
+    signal: AbortSignal.timeout(JWKS_FETCH_TIMEOUT_MS),
+  });
   if (!res.ok) throw new Error(`Access JWKS fetch failed: ${res.status}`);
-  const data = (await res.json()) as { keys?: Jwk[] };
-  const keys = data.keys ?? [];
+  const data = (await res.json()) as { keys?: Jwk[] } | null;
+  if (!Array.isArray(data?.keys) || data.keys.length === 0) {
+    throw new Error('Access JWKS response contained no verification keys');
+  }
+  const keys = data.keys;
   jwksCache.set(base, { keys, fetchedAt: Date.now() });
   return keys;
 }

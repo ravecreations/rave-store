@@ -1,6 +1,6 @@
 import type { APIRoute } from "astro";
 import { env } from "cloudflare:workers";
-import { cartCount, readCart, resolveCart } from "../../../features/cart/cart";
+import { readCart, resolveCart } from "../../../features/cart/cart";
 import { formatPrice } from "../../../config";
 
 export const prerender = false;
@@ -34,11 +34,10 @@ export const OPTIONS: APIRoute = ({ request }) =>
   new Response(null, { status: 204, headers: corsHeaders(request.headers.get("origin")) });
 
 export const GET: APIRoute = async ({ request, cookies }) => {
-  const cart = readCart(cookies);
-  const count = cartCount(cart);
-  const subtotal = count > 0 ? (await resolveCart(env.DB, cart)).subtotalCents : 0;
+  const { lines, subtotalCents } = await resolveCart(env.DB, readCart(cookies));
+  const count = lines.reduce((total, line) => total + line.qty, 0);
   return Response.json(
-    { count, subtotal: count > 0 ? formatPrice(subtotal) : null },
+    { count, subtotal: count > 0 ? formatPrice(subtotalCents) : null },
     {
       headers: {
         ...corsHeaders(request.headers.get("origin")),

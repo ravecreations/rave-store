@@ -143,4 +143,19 @@ describe("OpenNode provider — verifyWebhook", () => {
       WebhookLookupError,
     );
   });
+
+  it("reports pending payment database outages as retryable", async () => {
+    const outage = new Error("Database unavailable");
+    const db = {
+      prepare: () => ({ bind: () => ({ first: vi.fn().mockRejectedValue(outage) }) }),
+    } as unknown as D1Database;
+    const fetchCharge = mockChargeStatus("paid");
+    const provider = createOpenNodeProvider(db, KEY);
+    const payload = webhookBody({ id: CHARGE_ID, hashed_order: await hmacHex(KEY, CHARGE_ID) });
+    await expect(provider.verifyWebhook(payload, new Headers())).rejects.toMatchObject({
+      constructor: WebhookLookupError,
+      cause: outage,
+    });
+    expect(fetchCharge).not.toHaveBeenCalled();
+  });
 });

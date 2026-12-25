@@ -12,10 +12,11 @@ const pending = {
 };
 
 function provider(row: typeof pending | null) {
+  const first = vi.fn<() => Promise<typeof pending | null>>().mockResolvedValue(row);
   const getIncoming = vi.fn<() => Promise<IncomingStatus>>();
   const adapter = createLightningProvider(
     {
-      prepare: () => ({ bind: () => ({ first: async () => row }) }),
+      prepare: () => ({ bind: () => ({ first }) }),
     } as unknown as D1Database,
     {
       name: "phoenixd",
@@ -24,7 +25,7 @@ function provider(row: typeof pending | null) {
       getIncoming,
     },
   );
-  return { verify: () => adapter.verifyWebhook("", new Headers()), getIncoming };
+  return { verify: () => adapter.verifyWebhook("", new Headers()), first, getIncoming };
 }
 
 describe("Lightning settlement verification", () => {
@@ -52,5 +53,16 @@ describe("Lightning settlement verification", () => {
     const { verify, getIncoming } = provider(pending);
     getIncoming.mockRejectedValueOnce(new Error("Node unavailable"));
     await expect(verify()).rejects.toBeInstanceOf(WebhookLookupError);
+  });
+
+  it("marks pending payment database outages as retryable", async () => {
+    const { verify, first, getIncoming } = provider(pending);
+    const outage = new Error("Database unavailable");
+    first.mockRejectedValueOnce(outage);
+    await expect(verify()).rejects.toMatchObject({
+      constructor: WebhookLookupError,
+      cause: outage,
+    });
+    expect(getIncoming).not.toHaveBeenCalled();
   });
 });

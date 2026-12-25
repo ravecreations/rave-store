@@ -112,7 +112,9 @@ export function createOpenNodeProvider(
       if (hashedOrder.toLowerCase() !== expected) {
         throw new Error("OpenNode: bad webhook signature");
       }
-      const pending = await getPendingByHash(db, id);
+      const pending = await getPendingByHash(db, id).catch((cause) => {
+        throw new WebhookLookupError("OpenNode pending payment lookup unavailable", { cause });
+      });
       if (pending?.backend !== "opennode") return { type: "opennode.unknown" };
 
       // The callback authenticates the charge ID only. Confirm the current

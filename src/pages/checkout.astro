@@ -58,19 +58,19 @@ const fld = (name: string) => (form?.get(name) ?? '').toString().trim();
 const IN_APP_RAILS = ['lightning', 'opennode', 'demo'] as const;
 type InAppRail = (typeof IN_APP_RAILS)[number];
 const requestedRail = (fld('method') || Astro.url.searchParams.get('method') || '').trim();
-const rail: InAppRail = (IN_APP_RAILS as readonly string[]).includes(requestedRail)
-  ? (requestedRail as InAppRail)
-  : 'lightning';
+const rail = IN_APP_RAILS.find((method) => method === (requestedRail || 'lightning'));
+if (!rail) return new Response('Unsupported payment method.', { status: 400 });
 if (!Astro.locals.settings?.cartEnabled || !enabledMethods(Astro.locals.settings).includes(rail))
   return Astro.redirect('/cart', 303);
 
 // Order lines: buy-now (product_id [+ variant/extras]) or the whole cart. All
 // selectors arrive as prefixed public IDs (prod_/var_/xtra_ — api/checkout.ts
 // routes here with them); numeric row IDs are never accepted.
-const productPublicId = parsePublicId(
-  fld('product_id') || (Astro.url.searchParams.get('product_id') ?? ''),
-  'product',
-);
+const productId = (fld('product_id') || Astro.url.searchParams.get('product_id') || '').trim();
+const productPublicId = parsePublicId(productId, 'product');
+if (productId && !productPublicId) {
+  return new Response('Invalid product id (expected a prod_… public ID).', { status: 400 });
+}
 // Express buy-now carries variant + extras — in the query on the first hop, then
 // as hidden fields across the address → shipping steps.
 const buyNowVariantId = parsePublicId(

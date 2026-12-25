@@ -143,7 +143,9 @@ export function createLightningProvider(
 
     async verifyWebhook(payload: string, headers: Headers): Promise<WebhookResult> {
       const evt = await backend.verifyWebhook(payload, headers);
-      const pending = await getPendingByHash(db, evt.paymentHash);
+      const pending = await getPendingByHash(db, evt.paymentHash).catch((cause) => {
+        throw new WebhookLookupError("Lightning pending payment lookup unavailable", { cause });
+      });
       if (pending?.backend !== backend.name) return { type: "lightning.unknown" };
 
       // The webhook is an untrusted nudge — re-poll the node for the truth.

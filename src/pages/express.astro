@@ -37,7 +37,11 @@ interface DisplayLine {
 
 // Buy-now identifiers are prefixed public IDs (prod_/var_/xtra_); numeric row
 // IDs are never accepted.
-const productPublicId = parsePublicId(fld('product_id'), 'product');
+const productId = fld('product_id');
+const productPublicId = parsePublicId(productId, 'product');
+if (productId && !productPublicId) {
+  return new Response('Invalid product id (expected a prod_… public ID).', { status: 400 });
+}
 const isBuyNow = productPublicId !== null;
 
 let lines: DisplayLine[] = [];
