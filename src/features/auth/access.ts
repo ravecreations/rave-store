@@ -40,6 +40,13 @@ function decodeSegment<T>(seg: string): T {
   return JSON.parse(new TextDecoder().decode(b64urlToBytes(seg))) as T;
 }
 
+function isRsaVerificationKey(value: unknown): value is Jwk {
+  if (!value || typeof value !== 'object') return false;
+  const { kid, kty, n, e } = value as Partial<Record<keyof Jwk, unknown>>;
+  return kty === 'RSA' && typeof kid === 'string' && kid.length > 0 &&
+    typeof n === 'string' && n.length > 0 && typeof e === 'string' && e.length > 0;
+}
+
 async function fetchKeys(teamDomain: string, force: boolean): Promise<Jwk[]> {
   const base = teamDomain.replace(/\/$/, '');
   const cached = jwksCache.get(base);
@@ -48,11 +55,13 @@ async function fetchKeys(teamDomain: string, force: boolean): Promise<Jwk[]> {
     signal: AbortSignal.timeout(JWKS_FETCH_TIMEOUT_MS),
   });
   if (!res.ok) throw new Error(`Access JWKS fetch failed: ${res.status}`);
-  const data = (await res.json()) as { keys?: Jwk[] } | null;
-  if (!Array.isArray(data?.keys) || data.keys.length === 0) {
+  const data = (await res.json()) as { keys?: unknown } | null;
+  // Keep usable entries when the provider publishes mixed key types or a
+  // malformed entry alongside a valid RSA key during rotation.
+  const keys = Array.isArray(data?.keys) ? data.keys.filter(isRsaVerificationKey) : [];
+  if (keys.length === 0) {
     throw new Error('Access JWKS response contained no verification keys');
   }
-  const keys = data.keys;
   jwksCache.set(base, { keys, fetchedAt: Date.now() });
   return keys;
 }

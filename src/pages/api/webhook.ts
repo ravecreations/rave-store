@@ -3,7 +3,8 @@ import { env } from "cloudflare:workers";
 import { getPaymentProvider, defaultMethod } from "../../features/payments";
 import { getStoreSettings } from "../../features/settings/db";
 import { recordPaidWebhookOrder } from "../../features/orders/recordWebhook";
-import { MAX_WEBHOOK_BYTES, WebhookLookupError } from "../../features/payments/provider";
+import { MAX_WEBHOOK_BYTES } from "../../features/payments/provider";
+import { verifyPaymentWebhook } from "../../features/payments/verifyWebhook";
 import { readBoundedText } from "../../features/http/requestBody";
 
 export const prerender = false;
@@ -20,16 +21,8 @@ export const POST: APIRoute = async ({ request }) => {
   const settings = await getStoreSettings(env.DB);
   const method = defaultMethod(settings);
 
-  let result;
-  try {
-    const provider = await getPaymentProvider(method);
-    result = await provider.verifyWebhook(payload, request.headers);
-  } catch (err) {
-    if (err instanceof WebhookLookupError) {
-      return new Response("Payment provider temporarily unavailable", { status: 503 });
-    }
-    return new Response("Webhook verification failed", { status: 400 });
-  }
+  const result = await verifyPaymentWebhook(() => getPaymentProvider(method), payload, request.headers);
+  if (result instanceof Response) return result;
 
   await recordPaidWebhookOrder(result, origin, method, settings);
   return new Response("ok", { status: 200 });

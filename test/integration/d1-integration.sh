@@ -458,12 +458,24 @@ node -e '
 # An old cart can still reference a removed product. The marketing site's
 # summary should agree with the lines the checkout can actually resolve.
 stale_cart_cookie="$(node -e 'process.stdout.write("cart=" + encodeURIComponent(JSON.stringify({ v: 2, items: { prod_zzzzzzzzzz: 2 } })))')"
+stale_cookie_count="$(curl --max-time 30 --fail --silent --show-error \
+  --cookie "$stale_cart_cookie" "http://127.0.0.1:$test_port/partials/cart-count")"
+node -e '
+  if (JSON.parse(process.argv[1]).count !== 2) throw new Error("stale cart fixture was not read");
+' "$stale_cookie_count"
 rave_stale_cart="$(curl --max-time 30 --fail --silent --show-error \
   --cookie "$stale_cart_cookie" "http://127.0.0.1:$test_port/api/rave/cart")"
 node -e '
   const { count, subtotal } = JSON.parse(process.argv[1]);
   if (count !== 0 || subtotal !== null) throw new Error("stale cart line appeared in store summary");
 ' "$rave_stale_cart"
+
+stale_cart_fragment="$(curl --max-time 30 --fail --silent --show-error \
+  --cookie "$stale_cart_cookie" "http://127.0.0.1:$test_port/partials/cart")"
+if [[ "$stale_cart_fragment" != *'data-cart-count="0"'* ]]; then
+  echo "D1 integration failed: cart drawer counted a removed product" >&2
+  exit 1
+fi
 
 cart_fragment="$(curl --max-time 30 --fail --silent --show-error \
   --cookie "$cookie_jar" \
@@ -524,6 +536,18 @@ for invalid_checkout in '{"items":[null]}' '{"items":[{"slug":"sample-tee","quan
     -H 'content-type: application/json' --data "$invalid_checkout" "http://127.0.0.1:$test_port/api/checkout")"
   if [[ "$invalid_status" != "400" ]]; then
     echo "D1 integration failed: malformed checkout returned HTTP $invalid_status" >&2
+    exit 1
+  fi
+done
+
+for stale_selection in '"variant_id":"var_0000000000"' '"extra_ids":["xtra_0000000000"]'; do
+  selection_error="$state_dir/checkout-selection-error.json"
+  stale_status="$(curl --max-time 30 --silent --output "$selection_error" --write-out '%{http_code}' \
+    -H 'content-type: application/json' \
+    --data "{\"items\":[{\"slug\":\"sample-tee\",\"quantity\":1,$stale_selection}],\"method\":\"demo\"}" \
+    "http://127.0.0.1:$test_port/api/checkout")"
+  if [[ "$stale_status" != "400" ]] || ! grep -Eq 'no active variants|selected extras are unavailable' "$selection_error"; then
+    echo "D1 integration failed: JSON checkout accepted an unavailable selection" >&2
     exit 1
   fi
 done

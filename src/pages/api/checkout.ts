@@ -564,10 +564,11 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
     if (!product || !product.active) return cjson({ error: `Product not found: ${selector}` }, 404);
     const slug = product.slug;
 
-    // Variant: required when the product has any. Validate it belongs + is active.
+    // A selected variant must still belong to the product and be active,
+    // including when the catalog entry no longer has any variants.
     const variants = await listVariants(env.DB, product.id);
     let variant: ProductVariant | null = null;
-    if (variants.length > 0) {
+    if (variants.length > 0 || r.variant_id !== undefined) {
       if (r.variant_id !== undefined && typeof r.variant_id !== "string") {
         return cjson(
           {
@@ -581,7 +582,9 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
       if (!variant) {
         return cjson(
           {
-            error: `"${slug}" requires a valid "variant_id" (${product.variant_label || "option"}).`,
+            error: variants.length
+              ? `"${slug}" requires a valid "variant_id" (${product.variant_label || "option"}).`
+              : `"${slug}" has no active variants.`,
             product_id: product.public_id,
             slug,
             variants: variants.map((v) => ({
@@ -595,13 +598,13 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
       }
     }
 
-    // Extras: keep the valid, active add-ons that belong to the product.
+    // Each selected extra must still be purchasable for this product.
     let extras: ProductExtra[] = [];
     if (r.extra_ids !== undefined) {
       if (!Array.isArray(r.extra_ids)) {
         return cjson({ error: '"extra_ids" must be an array of "xtra_…" public IDs.' }, 400);
       }
-      const wantExtras: string[] = [];
+      const wantExtras = new Set<string>();
       for (const x of r.extra_ids) {
         const xid = parsePublicId(x, "extra");
         if (!xid) {
@@ -613,9 +616,12 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
             400,
           );
         }
-        wantExtras.push(xid);
+        wantExtras.add(xid);
       }
-      extras = wantExtras.length ? await getExtrasByPublicIds(env.DB, product.id, wantExtras) : [];
+      extras = wantExtras.size ? await getExtrasByPublicIds(env.DB, product.id, [...wantExtras]) : [];
+      if (extras.length !== wantExtras.size) {
+        return cjson({ error: `One or more selected extras are unavailable for "${slug}".` }, 400);
+      }
     }
 
     const availableStock = variant ? variant.stock : product.stock;

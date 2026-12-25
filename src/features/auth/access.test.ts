@@ -81,7 +81,9 @@ describe('verifyAccessJwt', () => {
   });
 
   it('does not cache an unusable key response as a successful lookup', async () => {
-    vi.mocked(fetch).mockResolvedValueOnce(Response.json({ keys: [] }));
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({
+      keys: [null, { kid: KID, kty: 'RSA', n: '', e: 'AQAB' }],
+    }));
     const jwt = await signJwt(payload());
 
     await expect(verifyAccessJwt(jwt, { teamDomain: TEAM, aud: AUD })).rejects.toThrow(
@@ -91,6 +93,18 @@ describe('verifyAccessJwt', () => {
       email: 'admin@example.com',
     });
     expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('uses the valid RSA key in a mixed response', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({
+      keys: [null, { kid: KID, kty: 'EC' }, publicJwk],
+    }));
+    const jwt = await signJwt(payload());
+
+    await expect(verifyAccessJwt(jwt, { teamDomain: TEAM, aud: AUD })).resolves.toMatchObject({
+      email: 'admin@example.com',
+    });
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
   it('rejects a token signed by a different (forged) key', async () => {

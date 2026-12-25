@@ -1,7 +1,7 @@
 ---
 import { env } from 'cloudflare:workers';
 import { formatPrice } from '../../config';
-import { readCart, resolveCart, cartCount } from '../../features/cart/cart';
+import { readCart, resolveCart } from '../../features/cart/cart';
 import ProductImage from '../../features/products/ProductImage.astro';
 import { getSetting } from '../../features/settings/db';
 
@@ -17,7 +17,7 @@ const [{ lines, subtotalCents }, imageDeliverySetting] = await Promise.all([
   getSetting(env.DB, 'image_delivery'),
 ]);
 const imageDelivery = imageDeliverySetting === 'cloudflare' ? 'cloudflare' : 'original';
-const count = cartCount(cart);
+const count = lines.reduce((total, line) => total + line.qty, 0);
 ---
 
 <div data-cart-count={count}>
