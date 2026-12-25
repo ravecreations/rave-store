@@ -3,7 +3,10 @@ import { verifyConfiguredTurnstile, verifyTurnstileToken } from "./turnstile";
 
 const SECRET = "test-secret";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 describe("verifyTurnstileToken", () => {
   it("returns true on success:true and posts secret + response", async () => {
@@ -53,6 +56,20 @@ describe("verifyTurnstileToken", () => {
       }),
     );
     expect(await verifyTurnstileToken("tok", SECRET)).toBe(false);
+  });
+
+  it("bounds verification time and fails closed when the request aborts", async () => {
+    const timedOut = AbortSignal.abort(new DOMException("Timed out", "TimeoutError"));
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(timedOut);
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+      init?.signal?.throwIfAborted();
+      return new Response(JSON.stringify({ success: true }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    expect(await verifyTurnstileToken("tok", SECRET)).toBe(false);
+    expect(timeout).toHaveBeenCalledWith(5_000);
+    expect(fetchMock).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ signal: timedOut }));
   });
 });
 

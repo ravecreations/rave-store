@@ -434,6 +434,16 @@ if [[ "$cart_status" != "204" ]]; then
   exit 1
 fi
 
+invalid_quantity_status="$(curl --max-time 30 --silent --show-error --output /dev/null --write-out '%{http_code}' \
+  --cookie "$cookie_jar" --cookie-jar "$cookie_jar" \
+  -H "origin: http://127.0.0.1:$test_port" \
+  -H 'x-partial: 1' --data "_action=update&key=$sample_id&qty=1.5" \
+  "http://127.0.0.1:$test_port/api/cart")"
+if [[ "$invalid_quantity_status" != "400" ]]; then
+  echo "D1 integration failed: invalid cart quantity returned HTTP $invalid_quantity_status" >&2
+  exit 1
+fi
+
 # The public forms use the same request limit as checkout.
 for path in /api/cart /express; do
   form_status="$(node -e 'process.stdout.write("field=" + "x".repeat(65536))' | \
@@ -527,6 +537,27 @@ for path in '/express?product_id=123' '/checkout?method=demo&product_id=123' '/c
     --cookie "$cookie_jar" "http://127.0.0.1:$test_port$path")"
   if [[ "$invalid_status" != "400" ]]; then
     echo "D1 integration failed: invalid browser checkout selector at $path returned HTTP $invalid_status" >&2
+    exit 1
+  fi
+done
+
+for stale_selection in 'variant_id=var_0000000000' 'extra=xtra_0000000000' 'extra=123'; do
+  for path in /express '/checkout?method=demo'; do
+    separator='?'
+    if [[ "$path" == *'?'* ]]; then separator='&'; fi
+    location="$(curl --max-time 30 --silent --show-error --output /dev/null --write-out '%{redirect_url}' \
+      "http://127.0.0.1:$test_port$path${separator}product_id=$tee_public_id&$stale_selection")"
+    if [[ "$location" != */products/sample-tee\?error=* ]]; then
+      echo "D1 integration failed: $path accepted an unavailable buy-now selection" >&2
+      exit 1
+    fi
+  done
+  location="$(curl --max-time 30 --silent --show-error --output /dev/null --write-out '%{redirect_url}' \
+    -H "origin: http://127.0.0.1:$test_port" \
+    --data "method=demo&product_id=$tee_public_id&$stale_selection" \
+    "http://127.0.0.1:$test_port/api/checkout")"
+  if [[ "$location" != */products/sample-tee\?error=* ]]; then
+    echo "D1 integration failed: form checkout accepted an unavailable buy-now selection" >&2
     exit 1
   fi
 done

@@ -7,7 +7,7 @@ import { readCheckoutForm } from '../features/http/requestBody';
 import { isOrderEmail } from '../features/email/orderPolicy';
 import { readCart, resolveCart } from '../features/cart/cart';
 import { getProductByPublicId, type Product } from '../features/products/db';
-import { listVariants, getExtrasByPublicIds, type ProductVariant } from '../features/products/variants';
+import { resolveBuyNowSelection, type ProductVariant } from '../features/products/variants';
 import { parsePublicId } from '../features/ids/publicId';
 import {
   claimOrderIdentity,
@@ -73,13 +73,8 @@ if (productId && !productPublicId) {
 }
 // Express buy-now carries variant + extras — in the query on the first hop, then
 // as hidden fields across the address → shipping steps.
-const buyNowVariantId = parsePublicId(
-  fld('variant_id') || Astro.url.searchParams.get('variant_id') || '',
-  'variant',
-);
-const buyNowExtraIds = (isPost ? form!.getAll('extra') : Astro.url.searchParams.getAll('extra'))
-  .map((e) => parsePublicId(e, 'extra'))
-  .filter((x): x is string => x !== null);
+let carryVariantId = '';
+let carryExtraIds: string[] = [];
 
 interface CheckoutLine {
   product: Product;
@@ -96,18 +91,21 @@ if (productPublicId) {
   if (!Astro.locals.settings.buyNowEnabled) return Astro.redirect('/cart', 303);
   const product = await getProductByPublicId(env.DB, productPublicId);
   if (product && product.active) {
-    const variants = await listVariants(env.DB, product.id);
-    const variant =
-      variants.length > 0 && buyNowVariantId
-        ? (variants.find((v) => v.public_id === buyNowVariantId) ?? null)
-        : null;
-    if (variants.length > 0 && !variant) {
-      const error = `Please choose a ${product.variant_label || 'option'}.`;
-      return Astro.redirect(`/products/${product.slug}?error=${encodeURIComponent(error)}`, 303);
+    const selection = await resolveBuyNowSelection(
+      env.DB,
+      product,
+      form?.get('variant_id') ?? Astro.url.searchParams.get('variant_id'),
+      isPost ? form!.getAll('extra') : Astro.url.searchParams.getAll('extra'),
+    );
+    if ('error' in selection) {
+      return Astro.redirect(
+        `/products/${product.slug}?error=${encodeURIComponent(selection.error)}`,
+        303,
+      );
     }
-    const extras = buyNowExtraIds.length
-      ? await getExtrasByPublicIds(env.DB, product.id, buyNowExtraIds)
-      : [];
+    const { variant, extras } = selection;
+    carryVariantId = variant?.public_id ?? '';
+    carryExtraIds = extras.flatMap((extra) => extra.public_id ? [extra.public_id] : []);
     lines = [
       {
         product,
@@ -165,8 +163,6 @@ if (!effectiveShipping.enabled || !shipment.shippingRequired) {
   return Astro.redirect('/cart', 303);
 }
 const carry = productPublicId ?? '';
-const carryVariantId = buyNowVariantId ?? '';
-const carryExtraIds = buyNowExtraIds;
 
 const editAddressHref = (() => {
   const params = new URLSearchParams({ method: rail });

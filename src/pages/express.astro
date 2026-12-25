@@ -4,7 +4,7 @@ import { env } from 'cloudflare:workers';
 import Layout from '../layouts/Layout.astro';
 import { formatPrice } from '../config';
 import { getProductByPublicId } from '../features/products/db';
-import { listVariants, getExtrasByPublicIds } from '../features/products/variants';
+import { resolveBuyNowSelection } from '../features/products/variants';
 import { parsePublicId } from '../features/ids/publicId.ts';
 import { lineUnitPriceCents } from '../features/cart/key';
 import { shippingFor } from '../features/shipping/effective';
@@ -58,25 +58,19 @@ if (isBuyNow && productPublicId) {
   if (!product || !product.active) return Astro.redirect('/', 303);
   backHref = `/products/${product.slug}`;
 
-  const variantPublicId = parsePublicId(fld('variant_id'), 'variant');
-  const extraPublicIds = (isPost ? form!.getAll('extra') : Astro.url.searchParams.getAll('extra'))
-    .map((e) => parsePublicId(e, 'extra'))
-    .filter((x): x is string => x !== null);
-
-  const variants = await listVariants(env.DB, product.id);
-  const variant =
-    variants.length > 0 && variantPublicId
-      ? (variants.find((v) => v.public_id === variantPublicId) ?? null)
-      : null;
-  if (variants.length > 0 && !variant) {
+  const selection = await resolveBuyNowSelection(
+    env.DB,
+    product,
+    form?.get('variant_id') ?? Astro.url.searchParams.get('variant_id'),
+    isPost ? form!.getAll('extra') : Astro.url.searchParams.getAll('extra'),
+  );
+  if ('error' in selection) {
     return Astro.redirect(
-      `/products/${product.slug}?error=${encodeURIComponent(`Please choose a ${product.variant_label || 'option'}.`)}`,
+      `/products/${product.slug}?error=${encodeURIComponent(selection.error)}`,
       303,
     );
   }
-  const extras = extraPublicIds.length
-    ? await getExtrasByPublicIds(env.DB, product.id, extraPublicIds)
-    : [];
+  const { variant, extras } = selection;
   if ((variant ? variant.stock : product.stock) <= 0) {
     return Astro.redirect(`/products/${product.slug}?error=Sold+out`, 303);
   }

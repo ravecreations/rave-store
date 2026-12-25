@@ -2,7 +2,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { listProductImages } from "./db";
 import { toMinorUnits } from "../../money";
 import { toGrams, type WeightUnit } from "../shipping/weight";
-import { withPublicId } from "../ids/publicId.ts";
+import { parsePublicId, withPublicId } from "../ids/publicId.ts";
 
 /** A purchasable variant (the SKU/inventory unit). A product has 0 or N. */
 export interface ProductVariant {
@@ -143,6 +143,36 @@ export async function getExtrasByPublicIds(
     .bind(productId, JSON.stringify(publicIds))
     .all<ProductExtra>();
   return results ?? [];
+}
+
+/** Resolve a buy-now selection without dropping stale options on a later checkout step. */
+export async function resolveBuyNowSelection(
+  db: D1Database,
+  product: { id: number; variant_label: string | null },
+  variantField: FormDataEntryValue | null,
+  extraFields: FormDataEntryValue[],
+): Promise<{ variant: ProductVariant | null; extras: ProductExtra[] } | { error: string }> {
+  const variants = await listVariants(db, product.id);
+  const variantId = parsePublicId(variantField, "variant");
+  const variant = variantId ? (variants.find((option) => option.public_id === variantId) ?? null) : null;
+  if (!variant && (variants.length > 0 || String(variantField ?? "").trim())) {
+    return {
+      error: variants.length
+        ? `Please choose a ${product.variant_label || "option"}.`
+        : "The selected option is no longer available.",
+    };
+  }
+
+  const extraIds = new Set<string>();
+  const extraError = "One or more selected extras are unavailable.";
+  for (const field of extraFields) {
+    const id = parsePublicId(field, "extra");
+    if (!id) return { error: extraError };
+    extraIds.add(id);
+  }
+  const extras = await getExtrasByPublicIds(db, product.id, [...extraIds]);
+  if (extras.length !== extraIds.size) return { error: extraError };
+  return { variant, extras };
 }
 
 /** Active extras for the given ids that belong to `productId` (drops foreign/inactive). */

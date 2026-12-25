@@ -34,9 +34,13 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
       if (action === "remove") {
         delete cart[key];
       } else {
-        const qty = Number(form.get("qty"));
-        if (Number.isInteger(qty) && qty > 0) cart[key] = Math.min(qty, CART_QTY_MAX);
-        else delete cart[key];
+        const rawQty = form.get("qty");
+        const qty = typeof rawQty === "string" && rawQty.trim() ? Number(rawQty) : NaN;
+        if (!Number.isSafeInteger(qty) || qty < 0) {
+          return new Response("Enter a non-negative whole number for quantity.", { status: 400 });
+        }
+        if (qty === 0) delete cart[key];
+        else cart[key] = Math.min(qty, CART_QTY_MAX);
       }
     }
     writeCart(cookies, cart, url.protocol === "https:");

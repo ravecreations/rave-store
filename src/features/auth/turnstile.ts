@@ -12,6 +12,7 @@
  * widget's sitekey + secret at deploy.
  */
 const VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
+const VERIFY_TIMEOUT_MS = 5_000;
 
 /** The form field Turnstile injects into the surrounding form. */
 export const TURNSTILE_FIELD = "cf-turnstile-response";
@@ -51,6 +52,7 @@ export async function verifyTurnstileToken(
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body,
+      signal: AbortSignal.timeout(VERIFY_TIMEOUT_MS),
     });
     if (!res.ok) return false;
     const data = (await res.json()) as { success?: boolean };

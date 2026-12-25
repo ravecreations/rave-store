@@ -30,12 +30,11 @@ export async function sendRefundNotice(
   origin: string,
 ): Promise<void> {
   if (deltaCents <= 0) return;
-  const order = await getOrder(env.DB, orderId);
-  if (!order?.email) return;
-  if (!shouldSendCustomerOrderEmail(order.payment_method)) return;
-  const emailer = await getEmailProvider();
-  if (!emailer) return;
   try {
+    const order = await getOrder(env.DB, orderId);
+    if (!order?.email || !shouldSendCustomerOrderEmail(order.payment_method)) return;
+    const emailer = await getEmailProvider();
+    if (!emailer) return;
     const storeName = (await getSetting(env.DB, "store_name")) || getConfig().storeName;
     await emailer.send(
       orderRefundedEmail(

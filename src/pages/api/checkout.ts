@@ -9,6 +9,7 @@ import { getProductByPublicId, getProductBySlug, type Product } from "../../feat
 import {
   listVariants,
   getExtrasByPublicIds,
+  resolveBuyNowSelection,
   type ProductVariant,
   type ProductExtra,
 } from "../../features/products/variants";
@@ -144,28 +145,13 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
       return new Response("Product unavailable", { status: 404 });
     }
     // Buy now resolves the selected variant and extras without using the cart cookie.
-    const variants = await listVariants(env.DB, product.id);
-    let variant: ProductVariant | null = null;
-    if (variants.length > 0) {
-      const wantedVariant = parsePublicId(form.get("variant_id"), "variant");
-      variant = wantedVariant
-        ? (variants.find((v) => v.public_id === wantedVariant) ?? null)
-        : null;
-      if (!variant) {
-        const label = product.variant_label || "option";
-        return redirect(
-          `/products/${product.slug}?error=${encodeURIComponent(`Please choose a ${label}.`)}`,
-          303,
-        );
-      }
+    const selection = await resolveBuyNowSelection(
+      env.DB, product, form.get("variant_id"), form.getAll("extra"),
+    );
+    if ("error" in selection) {
+      return redirect(`/products/${product.slug}?error=${encodeURIComponent(selection.error)}`, 303);
     }
-    const extraPublicIds = form
-      .getAll("extra")
-      .map((v) => parsePublicId(v, "extra"))
-      .filter((v): v is string => v !== null);
-    const extras = extraPublicIds.length
-      ? await getExtrasByPublicIds(env.DB, product.id, extraPublicIds)
-      : [];
+    const { variant, extras } = selection;
     lines = [
       {
         product,
