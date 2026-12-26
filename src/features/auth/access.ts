@@ -47,10 +47,7 @@ function isRsaVerificationKey(value: unknown): value is Jwk {
     typeof n === 'string' && n.length > 0 && typeof e === 'string' && e.length > 0;
 }
 
-async function fetchKeys(teamDomain: string, force: boolean): Promise<Jwk[]> {
-  const base = teamDomain.replace(/\/$/, '');
-  const cached = jwksCache.get(base);
-  if (!force && cached && Date.now() - cached.fetchedAt < JWKS_TTL_MS) return cached.keys;
+async function fetchKeys(base: string): Promise<Jwk[]> {
   const res = await fetch(`${base}/cdn-cgi/access/certs`, {
     signal: AbortSignal.timeout(JWKS_FETCH_TIMEOUT_MS),
   });
@@ -141,9 +138,13 @@ export async function verifyAccessJwt(
     return crypto.subtle.verify({ name: 'RSASSA-PKCS1-v1_5' }, key, signature, signed);
   };
 
-  let keys = await fetchKeys(opts.teamDomain, false);
-  // kid not present → keys may have rotated; refetch once.
-  if (!keys.some((k) => k.kid === header.kid)) keys = await fetchKeys(opts.teamDomain, true);
+  const cached = jwksCache.get(base);
+  // A cache miss needs only one fetch. Refresh a warm set when its keys may
+  // have rotated since it was fetched.
+  const keys = cached && Date.now() - cached.fetchedAt < JWKS_TTL_MS &&
+    cached.keys.some((key) => key.kid === header.kid)
+    ? cached.keys
+    : await fetchKeys(base);
   if (!(await verifyWith(keys))) return null;
 
   return { email: payload.email ?? '', sub: payload.sub };

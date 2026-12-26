@@ -20,7 +20,7 @@ import {
 } from "../../features/orders/guestAccess.ts";
 import { lineUnitPriceCents } from "../../features/cart/key";
 import { productImageUrl } from "../../features/products/image";
-import { readCart, resolveCart } from "../../features/cart/cart";
+import { cartExceedsStock, readCart, resolveCart } from "../../features/cart/cart";
 import {
   getPaymentProvider,
   enabledMethods,
@@ -196,6 +196,10 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
         ? `${short.name} is sold out.`
         : `Only ${short.availableStock} of ${short.name} left — please adjust your cart.`;
     return redirect(`${errorPath}?error=${encodeURIComponent(msg)}`, 303);
+  }
+
+  if (cartExceedsStock(lines)) {
+    return redirect(`${errorPath}?error=${encodeURIComponent("The combined quantity exceeds available stock. Please adjust your cart.")}`, 303);
   }
 
   const requestedRaw = String(form.get("method") ?? "").trim();
@@ -651,6 +655,10 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
       variant,
       extras,
     });
+  }
+
+  if (cartExceedsStock(lines)) {
+    return cjson({ error: "The combined quantity exceeds available stock.", reason: "stock" }, 409);
   }
 
   const storeCurrency = cfg.currency;

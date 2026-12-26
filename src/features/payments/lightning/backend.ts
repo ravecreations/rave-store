@@ -34,6 +34,9 @@ export interface Invoice {
  */
 export const POLL_TIMEOUT_MS = 5000;
 
+/** Total time allowed for a checkout invoice request, including adapter retries. */
+export const CREATE_INVOICE_TIMEOUT_MS = 10000;
+
 export interface IncomingStatus {
   paid: boolean;
   amountSat?: number;

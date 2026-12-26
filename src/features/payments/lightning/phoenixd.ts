@@ -5,7 +5,7 @@ import type {
   IncomingStatus,
   LightningWebhookEvent,
 } from "./backend";
-import { POLL_TIMEOUT_MS } from "./backend";
+import { CREATE_INVOICE_TIMEOUT_MS, POLL_TIMEOUT_MS } from "./backend";
 
 /**
  * phoenixd backend — ACINQ's self-custodial headless Lightning daemon.
@@ -52,6 +52,7 @@ export function createPhoenixdBackend(baseUrl: string, password: string): Lightn
         method: "POST",
         headers: { Authorization: auth, "content-type": "application/x-www-form-urlencoded" },
         body,
+        signal: AbortSignal.timeout(CREATE_INVOICE_TIMEOUT_MS),
       });
       if (!res.ok) throw new Error(`phoenixd createinvoice failed: ${res.status}`);
       const j = (await res.json()) as { serialized?: string; paymentHash?: string };

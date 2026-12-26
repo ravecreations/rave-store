@@ -5,7 +5,7 @@ import type {
   IncomingStatus,
   LightningWebhookEvent,
 } from "./backend";
-import { POLL_TIMEOUT_MS } from "./backend";
+import { CREATE_INVOICE_TIMEOUT_MS, POLL_TIMEOUT_MS } from "./backend";
 
 /**
  * LNbits backend — works against a self-hosted instance or a hosted/community
@@ -39,12 +39,16 @@ export function createLnbitsBackend(baseUrl: string, apiKey: string): LightningB
       // a brief outage becomes a short delay, not a failed checkout. A 4xx is a
       // request/auth problem, so it's thrown immediately without retrying.
       const MAX_ATTEMPTS = 3;
+      const signal = AbortSignal.timeout(CREATE_INVOICE_TIMEOUT_MS);
       let lastError = "unknown";
       for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+        signal.throwIfAborted();
         let res: Response;
         try {
-          res = await fetch(`${base}/api/v1/payments`, { method: "POST", headers, body });
+          res = await fetch(`${base}/api/v1/payments`, { method: "POST", headers, body, signal });
         } catch (e) {
+          // A timed-out POST may already have created an invoice.
+          signal.throwIfAborted();
           lastError = e instanceof Error ? e.message : String(e);
           if (attempt < MAX_ATTEMPTS) {
             await sleep(200 * attempt);

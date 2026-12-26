@@ -65,6 +65,13 @@ describe('verifyAccessJwt', () => {
     expect(id?.email).toBe('admin@example.com');
   });
 
+  it('makes one lookup when the current key set does not contain the requested key', async () => {
+    const jwt = await signJwt(payload(), { kid: 'different-key' });
+
+    await expect(verifyAccessJwt(jwt, { teamDomain: TEAM, aud: AUD })).resolves.toBeNull();
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
   it('bounds the wait for verification keys and surfaces the fetch timeout', async () => {
     const signal = AbortSignal.abort(new DOMException('Timed out', 'TimeoutError'));
     const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(signal);
