@@ -139,12 +139,14 @@ export async function resolveCart(
       if (!variant || variant.product_id !== product.id) continue;
     }
     if (!variant && product.requires_variant) continue;
-    // Extras: keep only the active ones that belong to this product.
+    // Keep the original selection intact. A missing extra invalidates the line,
+    // just as a missing variant does.
     const lineExtras = parsed.extraPublicIds
       .map((pid) => extrasByPid.get(pid))
       .filter(
         (extra): extra is ProductExtra => extra !== undefined && extra.product_id === product.id,
       );
+    if (lineExtras.length !== parsed.extraPublicIds.length) continue;
 
     const unitPriceCents = lineUnitPriceCents(product.price_cents, variant, lineExtras);
     lines.push({

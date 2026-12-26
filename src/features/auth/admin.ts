@@ -18,7 +18,7 @@ export function adminPasswordHash(db: D1Database): Promise<string | null> {
 export async function initializeAdminPassword(db: D1Database, password: string): Promise<boolean> {
   const hash = await hashPassword(password);
   const result = await db.prepare(
-    "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO NOTHING",
+    "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value WHERE settings.value = ''",
   ).bind(HASH_KEY, hash).run();
   return result.meta.changes === 1;
 }

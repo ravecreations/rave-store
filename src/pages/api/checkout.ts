@@ -251,7 +251,6 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
     return redirect(`/checkout?${params}`, selected === "demo" ? 307 : 303);
   }
 
-  const provider = await getPaymentProvider(selected);
   // Single store currency: charge every line in it (Stripe can't mix currencies
   // in one session). New products already default to this; legacy rows are coerced.
   const storeCurrency = cfg.currency;
@@ -350,6 +349,17 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
         }
       : undefined;
 
+  const unavailable = () =>
+    redirect(
+      `${errorPath}?error=${encodeURIComponent("That payment method is temporarily unavailable. Please try again or choose another payment method.")}`,
+      303,
+    );
+  const provider = await getPaymentProvider(selected).catch(() => {
+    console.error("Checkout provider setup failed:", selected);
+    return null;
+  });
+  if (!provider) return unavailable();
+
   // Claim the order's public identity + guest credential BEFORE provider
   // handoff: the ord_ id ties reservation → pending payment → settled order,
   // and the access token is the only thing guest URLs carry. success_url points
@@ -409,11 +419,12 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
       accessToken,
     });
     checkoutUrl = result.url;
-  } catch (error) {
+  } catch {
     // Compensate the whole claim: stock hold AND the guest credential.
     await releaseInventoryReservation(env.DB, publicId, purgeStockProductCache);
     await deleteGuestAccessIfUnsettled(env.DB, publicId);
-    throw error;
+    console.error("Checkout creation failed:", selected);
+    return unavailable();
   }
 
   return Response.redirect(checkoutUrl, 303);
@@ -901,7 +912,19 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
     }
   }
 
-  const provider = await getPaymentProvider(method);
+  const unavailable = () =>
+    cjson(
+      {
+        error: "That payment method is temporarily unavailable. Retry shortly, or use another method.",
+        available_methods: available,
+      },
+      503,
+    );
+  const provider = await getPaymentProvider(method).catch(() => {
+    console.error("Checkout provider setup failed:", method);
+    return null;
+  });
+  if (!provider) return unavailable();
   const { publicId, accessToken } = await claimOrderIdentity(env.DB);
   const items = reservationItems(lines);
   const reserved = await reserveInventory(
@@ -966,10 +989,11 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
       },
       accessToken,
     });
-  } catch (error) {
+  } catch {
     await releaseInventoryReservation(env.DB, publicId, purgeStockProductCache);
     await deleteGuestAccessIfUnsettled(env.DB, publicId);
-    throw error;
+    console.error("Checkout creation failed:", method);
+    return unavailable();
   }
 
   // Lightning: surface the BOLT11 invoice so an agent with a wallet can pay it

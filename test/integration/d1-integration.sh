@@ -77,6 +77,7 @@ bunx wrangler dev \
   --persist-to "$state_dir" \
   --var CANONICAL_ORIGIN:https://canonical.example \
   --var AUTH_SECRET:integration-auth-secret \
+  --var SECRETS_KEK:integration-fixture-key \
   --ip 127.0.0.1 \
   --port "$test_port" >"$worker_log" 2>&1 &
 worker_pid="$!"
@@ -497,6 +498,17 @@ if [[ "$stale_cart_fragment" != *'data-cart-count="0"'* ]]; then
   exit 1
 fi
 
+stale_extra_cookie="$(node -e '
+  const key = process.argv[1] + "#xtra_0000000000";
+  process.stdout.write("cart=" + encodeURIComponent(JSON.stringify({ v: 2, items: { [key]: 1 } })));
+' "$sample_id")"
+stale_extra_fragment="$(curl --max-time 30 --fail --silent --show-error \
+  --cookie "$stale_extra_cookie" "http://127.0.0.1:$test_port/partials/cart")"
+if [[ "$stale_extra_fragment" != *'data-cart-count="0"'* ]]; then
+  echo "D1 integration failed: cart drawer silently stripped an unavailable extra" >&2
+  exit 1
+fi
+
 cart_fragment="$(curl --max-time 30 --fail --silent --show-error \
   --cookie "$cookie_jar" \
   "http://127.0.0.1:$test_port/partials/cart")"
@@ -716,12 +728,19 @@ fi
 bunx wrangler d1 execute DB --local --persist-to "$state_dir" \
   --command "DELETE FROM settings WHERE key = 'payment_methods_disabled';" >/dev/null
 
-# Stored credentials signal a configured provider even if the local vault is
-# unavailable. Discovery never decrypts these fixture values.
+# Discovery reports stored credentials without decrypting them. Checkout must
+# handle credentials encrypted under a different key or otherwise unreadable.
 bunx wrangler d1 execute DB --local --persist-to "$state_dir" \
   --command "INSERT INTO settings (key, value) VALUES ('enc:stripe_secret_key', 'fixture'), ('enc:stripe_webhook_secret', 'fixture');" >/dev/null
 payment_methods="$(curl --max-time 30 --fail --silent --show-error "http://127.0.0.1:$test_port/api/checkout")"
 node -e 'if (JSON.parse(process.argv[1]).available_methods.includes("demo")) throw new Error("demo enabled alongside a configured provider without opt-in")' "$payment_methods"
+unavailable_status="$(curl --max-time 30 --silent --show-error --output /dev/null --write-out '%{http_code}' \
+  -H 'content-type: application/json' --data '{"items":[{"slug":"sample-tee","quantity":1}],"method":"stripe"}' \
+  "http://127.0.0.1:$test_port/api/checkout")"
+if [[ "$unavailable_status" != "503" ]]; then
+  echo "D1 integration failed: unreadable payment credentials returned HTTP $unavailable_status" >&2
+  exit 1
+fi
 bunx wrangler d1 execute DB --local --persist-to "$state_dir" \
   --command "INSERT INTO settings (key, value) VALUES ('demo_payment_enabled', '1'), ('cart_enabled', '0');" >/dev/null
 paused_status="$(curl --max-time 30 --silent --output /dev/null --write-out '%{http_code}' \
