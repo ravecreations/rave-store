@@ -104,6 +104,9 @@ if (productPublicId) {
       );
     }
     const { variant, extras } = selection;
+    if ((variant ? variant.stock : product.stock) <= 0) {
+      return Astro.redirect(`/products/${product.slug}?error=Sold+out`, 303);
+    }
     carryVariantId = variant?.public_id ?? '';
     carryExtraIds = extras.flatMap((extra) => extra.public_id ? [extra.public_id] : []);
     lines = [
@@ -122,6 +125,12 @@ if (productPublicId) {
   }
 } else {
   const { lines: cartLines } = await resolveCart(env.DB, readCart(Astro.cookies));
+  if (cartLines.some((line) => line.qty > line.availableStock)) {
+    return Astro.redirect(
+      `/cart?error=${encodeURIComponent('Some items are no longer available in the quantity you selected. Please review your cart.')}`,
+      303,
+    );
+  }
   lines = cartLines.map((l) => ({
     product: l.product,
     qty: l.qty,

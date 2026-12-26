@@ -107,8 +107,8 @@ async function gate(context: APIContext, next: MiddlewareNext): Promise<Response
         return rateLimitedResponse(ratePath);
       }
     } catch (error) {
-      // A limiter outage must not make checkout or login unavailable. Binding
-      // failures remain visible in Workers Logs for operational follow-up.
+      // Continue to the route gate. Standalone password sign-in requires a
+      // working limiter, while checkout and search can continue.
       console.error(
         JSON.stringify({
           event: "rate_limit_error",
@@ -145,7 +145,7 @@ async function gate(context: APIContext, next: MiddlewareNext): Promise<Response
       return next();
     }
     if (ratePath === "/admin/login") {
-      if (context.request.method === "POST" && rateLimitUnavailable) {
+      if (!env.AUTH_RATE_LIMITER || rateLimitUnavailable) {
         return new Response("Admin sign-in is temporarily unavailable.", { status: 503 });
       }
       return next();

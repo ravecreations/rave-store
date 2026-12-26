@@ -719,7 +719,8 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
   // Absent/undefined → the supported fallback. Present in ANY other form — a
   // string of the wrong shape, a number, null — is a claim about the destination
   // and must be judged, not silently replaced with a different country.
-  const shipCountryRaw = (body as { ship_country?: unknown }).ship_country;
+  const shipCountryRaw =
+    shippingOn && method === "stripe" ? (body as { ship_country?: unknown }).ship_country : undefined;
   if (shipCountryRaw !== undefined && typeof shipCountryRaw !== "string") {
     return cjson(
       { error: '"ship_country" must be an ISO 3166-1 alpha-2 string.', reason: "destination" },

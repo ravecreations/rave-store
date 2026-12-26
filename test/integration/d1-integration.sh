@@ -509,6 +509,17 @@ if [[ "$stale_extra_fragment" != *'data-cart-count="0"'* ]]; then
   exit 1
 fi
 
+short_stock_cookie="$(node -e '
+  const { id } = JSON.parse(process.argv[1]).products[0];
+  process.stdout.write("cart=" + encodeURIComponent(JSON.stringify({ v: 2, items: { [id]: 11 } })));
+' "$search_page")"
+short_stock_redirect="$(curl --max-time 30 --silent --show-error --output /dev/null --write-out '%{redirect_url}' \
+  --cookie "$short_stock_cookie" "http://127.0.0.1:$test_port/checkout?method=demo")"
+if [[ "$short_stock_redirect" != */cart\?error=* ]]; then
+  echo "D1 integration failed: checkout requested an address for a cart with insufficient stock" >&2
+  exit 1
+fi
+
 cart_fragment="$(curl --max-time 30 --fail --silent --show-error \
   --cookie "$cookie_jar" \
   "http://127.0.0.1:$test_port/partials/cart")"
@@ -619,7 +630,7 @@ done
 checkout="$(curl --max-time 30 --fail --silent --show-error \
   -H 'content-type: application/json' \
   -H "origin: http://127.0.0.1:$test_port" \
-  --data '{"items":[{"slug":"sample-tee","quantity":1}],"method":"demo","ship_to":{"email":"integration@example.com","name":"Integration Test","line1":"1 Test St","city":"Testville","postal":"12345","country":"US"}}' \
+  --data '{"items":[{"slug":"sample-tee","quantity":1}],"method":"demo","ship_country":null,"ship_to":{"email":"integration@example.com","name":"Integration Test","line1":"1 Test St","city":"Testville","postal":"12345","country":"US"}}' \
   "http://127.0.0.1:$test_port/api/checkout")"
 status_path="$(node -e 'const b=JSON.parse(process.argv[1]); if (!b.order_status_url) process.exit(1); process.stdout.write(new URL(b.order_status_url).pathname)' "$checkout")"
 confirming="$(curl --max-time 30 --fail --silent --show-error -H 'Accept:' "http://127.0.0.1:$test_port$status_path")"
