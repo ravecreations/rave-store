@@ -39,21 +39,32 @@ export async function hashPassword(password: string): Promise<string> {
   return `pbkdf2$${ITERATIONS}$${b64(salt)}$${b64(hash)}`;
 }
 
-/** Constant-time verify a typed password against a stored `pbkdf2$…` hash. */
-export async function verifyPassword(password: string, stored: string): Promise<boolean> {
+function parsePasswordHash(stored: string) {
   const parts = stored.split('$');
-  if (parts.length !== 4 || parts[0] !== 'pbkdf2') return false;
+  if (parts.length !== 4 || parts[0] !== 'pbkdf2') return null;
   const iterations = Number(parts[1]);
-  if (!Number.isInteger(iterations) || iterations < 1 || iterations > 1_000_000) return false;
+  if (!Number.isInteger(iterations) || iterations < 1 || iterations > 1_000_000) return null;
   let salt: Uint8Array<ArrayBuffer>;
   let expected: Uint8Array;
   try {
     salt = unb64(parts[2]);
     expected = unb64(parts[3]);
   } catch {
-    return false;
+    return null;
   }
-  if (salt.length !== SALT_BYTES || expected.length !== KEY_BYTES) return false;
+  if (salt.length !== SALT_BYTES || expected.length !== KEY_BYTES) return null;
+  return { iterations, salt, expected };
+}
+
+export function isValidPasswordHash(stored: string): boolean {
+  return parsePasswordHash(stored) !== null;
+}
+
+/** Constant-time verify a typed password against a stored `pbkdf2$…` hash. */
+export async function verifyPassword(password: string, stored: string): Promise<boolean> {
+  const parsed = parsePasswordHash(stored);
+  if (!parsed) return false;
+  const { iterations, salt, expected } = parsed;
   const actual = await derive(password, salt, iterations);
   let diff = 0;
   for (let i = 0; i < actual.length; i++) diff |= actual[i] ^ expected[i];

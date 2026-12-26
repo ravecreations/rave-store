@@ -95,6 +95,22 @@ export function cartCount(cart: Cart): number {
   return Object.values(cart).reduce((sum, q) => sum + q, 0);
 }
 
+/** Extras create separate cart lines but draw from the same inventory. */
+export function cartExceedsStock(lines: ReadonlyArray<{
+  product: { id: number };
+  variant: { id: number } | null;
+  qty: number;
+  availableStock: number;
+}>): boolean {
+  const quantities = new Map<string, number>();
+  return lines.some(({ product, variant, qty, availableStock }) => {
+    const key = variant ? `variant:${variant.id}` : `product:${product.id}`;
+    const total = (quantities.get(key) ?? 0) + qty;
+    quantities.set(key, total);
+    return total > availableStock;
+  });
+}
+
 /**
  * Resolve cart public IDs against D1 for current name/price/stock, dropping any
  * that are missing or inactive. One batched read per entity type; pricing always

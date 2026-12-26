@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { AstroCookies } from "astro";
-import { cartCount, readCart } from "./cart";
+import { cartCount, cartExceedsStock, readCart } from "./cart";
 
 const P = "prod_k7m2qx8vn6";
 const V = "var_n9fx2km7qc";
@@ -19,6 +19,13 @@ describe("cartCount", () => {
   it("is 0 for an empty cart", () => {
     expect(cartCount({})).toBe(0);
   });
+});
+
+it("checks combined quantity across cart lines sharing inventory", () => {
+  const line = { product: { id: 1 }, variant: null, qty: 2, availableStock: 3 };
+  expect(cartExceedsStock([line, { ...line, qty: 1 }])).toBe(false);
+  expect(cartExceedsStock([line, { ...line }])).toBe(true);
+  expect(cartExceedsStock([line, { ...line, variant: { id: 1 } }])).toBe(false);
 });
 
 describe("readCart (cookie v2)", () => {

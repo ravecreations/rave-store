@@ -5,7 +5,7 @@ import Layout from '../layouts/Layout.astro';
 import { getConfig, formatPrice } from '../config';
 import { readCheckoutForm } from '../features/http/requestBody';
 import { isOrderEmail } from '../features/email/orderPolicy';
-import { readCart, resolveCart } from '../features/cart/cart';
+import { cartExceedsStock, readCart, resolveCart } from '../features/cart/cart';
 import { getProductByPublicId, type Product } from '../features/products/db';
 import { resolveBuyNowSelection, type ProductVariant } from '../features/products/variants';
 import { parsePublicId } from '../features/ids/publicId';
@@ -125,7 +125,7 @@ if (productPublicId) {
   }
 } else {
   const { lines: cartLines } = await resolveCart(env.DB, readCart(Astro.cookies));
-  if (cartLines.some((line) => line.qty > line.availableStock)) {
+  if (cartExceedsStock(cartLines)) {
     return Astro.redirect(
       `/cart?error=${encodeURIComponent('Some items are no longer available in the quantity you selected. Please review your cart.')}`,
       303,

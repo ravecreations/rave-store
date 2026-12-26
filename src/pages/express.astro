@@ -10,7 +10,7 @@ import { lineUnitPriceCents } from '../features/cart/key';
 import { shippingFor } from '../features/shipping/effective';
 import { shipmentWeightFor } from '../features/shipping/lines';
 import { stripeDestination } from '../features/shipping/destination';
-import { readCart, resolveCart } from '../features/cart/cart';
+import { cartExceedsStock, readCart, resolveCart } from '../features/cart/cart';
 import { enabledMethods } from '../features/payments';
 import { readCheckoutForm } from '../features/http/requestBody';
 import ProductImage from '../features/products/ProductImage.astro';
@@ -100,8 +100,7 @@ if (isBuyNow && productPublicId) {
   // ("Only N available"). reserveInventory is still the real guarantee — it catches
   // the race after this check — but that fires only once they've entered an address
   // and picked shipping, which is a late, frustrating place to be told.
-  const short = cartLines.find((l) => l.qty > l.availableStock);
-  if (short) {
+  if (cartExceedsStock(cartLines)) {
     return Astro.redirect(
       `/cart?error=${encodeURIComponent(
         'Some items are no longer available in the quantity you selected. Please review your cart.',

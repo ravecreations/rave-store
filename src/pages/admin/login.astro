@@ -6,7 +6,7 @@ import { verifyConfiguredTurnstile, TURNSTILE_FIELD } from '../../features/auth/
 import { getSecret } from '../../features/secrets/store';
 import Turnstile from '../../features/auth/Turnstile.astro';
 import { MAX_ADMIN_PASSWORD_LENGTH, adminPasswordHash, setAdminSession } from '../../features/auth/admin';
-import { verifyPassword } from '../../features/auth/password';
+import { isValidPasswordHash, verifyPassword } from '../../features/auth/password';
 import { readAuthForm } from '../../features/http/requestBody';
 
 if (Astro.locals.adminAuthenticated) return Astro.redirect('/admin', 303);
@@ -19,7 +19,7 @@ try {
 }
 if (!hash && import.meta.env.DEV) return Astro.redirect('/admin/setup', 303);
 const signingKey = env.AUTH_SECRET;
-if (!hash || !signingKey) {
+if (!hash || !signingKey || !isValidPasswordHash(hash)) {
   return new Response('Admin authentication is not configured.', { status: 503 });
 }
 
