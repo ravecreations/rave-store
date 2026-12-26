@@ -444,6 +444,16 @@ if [[ "$invalid_quantity_status" != "400" ]]; then
   exit 1
 fi
 
+stale_cart_redirect="$(curl --max-time 30 --silent --show-error --output /dev/null --write-out '%{redirect_url}' \
+  --cookie "$cookie_jar" --cookie-jar "$cookie_jar" \
+  -H "origin: http://127.0.0.1:$test_port" \
+  -H 'x-partial: 1' --data "_action=add&product_id=$sample_id&extra=xtra_0000000000" \
+  "http://127.0.0.1:$test_port/api/cart")"
+if [[ "$stale_cart_redirect" != */products/sample-tee\?error=* ]]; then
+  echo "D1 integration failed: add to cart accepted an unavailable extra" >&2
+  exit 1
+fi
+
 # The public forms use the same request limit as checkout.
 for path in /api/cart /express; do
   form_status="$(node -e 'process.stdout.write("field=" + "x".repeat(65536))' | \
@@ -582,6 +592,18 @@ for stale_selection in '"variant_id":"var_0000000000"' '"extra_ids":["xtra_00000
     exit 1
   fi
 done
+
+for invalid_label in '123' '""'; do
+  invalid_label_status="$(curl --max-time 30 --silent --show-error --output /dev/null --write-out '%{http_code}' \
+    -H 'content-type: application/json' \
+    --data "{\"items\":[{\"slug\":\"sample-tee\",\"quantity\":1}],\"method\":\"demo\",\"shipping_label\":$invalid_label,\"ship_to\":{\"email\":\"integration@example.com\",\"name\":\"Integration Test\",\"line1\":\"1 Test St\",\"city\":\"Testville\",\"postal\":\"12345\",\"country\":\"US\"}}" \
+    "http://127.0.0.1:$test_port/api/checkout")"
+  if [[ "$invalid_label_status" != "400" ]]; then
+    echo "D1 integration failed: malformed shipping_label returned HTTP $invalid_label_status" >&2
+    exit 1
+  fi
+done
+
 checkout="$(curl --max-time 30 --fail --silent --show-error \
   -H 'content-type: application/json' \
   -H "origin: http://127.0.0.1:$test_port" \
@@ -837,6 +859,12 @@ if [[ "$missing_site_key" != "503" ]]; then
 fi
 bunx wrangler d1 execute DB --local --persist-to "$state_dir" \
   --command "INSERT INTO settings (key, value) VALUES ('turnstile_site_key', '1x00000000000000000000AA');" >/dev/null
+missing_widget_secret_page="$(curl --max-time 30 --silent --output /dev/null --write-out '%{http_code}' \
+  "$admin_origin/admin/login")"
+if [[ "$missing_widget_secret_page" != "503" ]]; then
+  echo "D1 integration failed: admin login page without a required Turnstile secret returned HTTP $missing_widget_secret_page" >&2
+  exit 1
+fi
 missing_widget_secret="$(curl --max-time 30 --silent --output /dev/null --write-out '%{http_code}' \
   -H "origin: $admin_origin" --data-urlencode "password=$admin_password" "$admin_origin/admin/login")"
 if [[ "$missing_widget_secret" != "503" ]]; then

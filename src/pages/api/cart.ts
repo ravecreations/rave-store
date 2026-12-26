@@ -3,7 +3,7 @@ import { env } from "cloudflare:workers";
 import { readCart, writeCart, CART_QTY_MAX } from "../../features/cart/cart";
 import { cartKey } from "../../features/cart/key";
 import { getProductByPublicId } from "../../features/products/db";
-import { listVariants, getExtrasByPublicIds } from "../../features/products/variants";
+import { resolveBuyNowSelection } from "../../features/products/variants";
 import { parsePublicId } from "../../features/ids/publicId.ts";
 import { getStoreSettings } from "../../features/settings/db";
 import { readCheckoutForm } from "../../features/http/requestBody";
@@ -52,35 +52,17 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
   const product = productPublicId ? await getProductByPublicId(env.DB, productPublicId) : null;
   if (!product || !product.active || !product.public_id) return done();
 
-  // Variant is required when the product has any.
-  const variants = await listVariants(env.DB, product.id);
-  let variantPublicId: string | null = null;
-  if (variants.length > 0) {
-    const wanted = parsePublicId(form.get("variant_id"), "variant");
-    const chosen = wanted ? variants.find((v) => v.public_id === wanted) : undefined;
-    if (!chosen) {
-      if (partial) return new Response(null, { status: 204 });
-      const label = product.variant_label || "option";
-      return redirect(
-        `/products/${product.slug}?error=${encodeURIComponent(`Please choose a ${label}.`)}`,
-        303,
-      );
-    }
-    variantPublicId = chosen.public_id;
+  const selection = await resolveBuyNowSelection(
+    env.DB, product, form.get("variant_id"), form.getAll("extra"),
+  );
+  if ("error" in selection) {
+    return redirect(`/products/${product.slug}?error=${encodeURIComponent(selection.error)}`, 303);
   }
-
-  // Extras: keep only valid, active ones that belong to the product.
-  const wantExtras = form
-    .getAll("extra")
-    .map((v) => parsePublicId(v, "extra"))
-    .filter((v): v is string => v !== null);
-  const extras = wantExtras.length
-    ? await getExtrasByPublicIds(env.DB, product.id, wantExtras)
-    : [];
+  const { variant, extras } = selection;
 
   const key = cartKey(
     product.public_id,
-    variantPublicId,
+    variant?.public_id,
     extras.flatMap((e) => (e.public_id ? [e.public_id] : [])),
   );
   cart[key] = Math.min((cart[key] ?? 0) + 1, CART_QTY_MAX);

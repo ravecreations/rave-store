@@ -29,23 +29,24 @@ if (!settings || (settings.turnstileEnabled && !settings.turnstileSiteKey)) {
   return new Response('Admin sign-in is temporarily unavailable.', { status: 503 });
 }
 
+let tsSecret: string | null = null;
+if (settings.turnstileEnabled) {
+  tsSecret = await getSecret(env.DB, 'turnstile_secret_key').catch(() => null);
+  if (!tsSecret) {
+    return new Response('Admin sign-in is temporarily unavailable.', { status: 503 });
+  }
+}
+
 let error = '';
 if (Astro.request.method === 'POST') {
   const form = await readAuthForm(Astro.request).catch(() => undefined);
   if (form === undefined) return new Response('Invalid sign-in form.', { status: 400 });
   if (form === null) return new Response('Sign-in form is too large.', { status: 413 });
   const password = form.get('password');
-  const turnstileEnabled = settings.turnstileEnabled;
-  let tsSecret: string | null = null;
-  if (turnstileEnabled) {
-    tsSecret = await getSecret(env.DB, 'turnstile_secret_key').catch(() => null);
-    if (!tsSecret) {
-      return new Response('Admin sign-in is temporarily unavailable.', { status: 503 });
-    }
-  }
+  const token = form.get(TURNSTILE_FIELD);
   const tsOk = await verifyConfiguredTurnstile(
-    turnstileEnabled,
-    form.get(TURNSTILE_FIELD)?.toString(),
+    settings.turnstileEnabled,
+    typeof token === 'string' ? token : null,
     tsSecret,
     Astro.request.headers.get('CF-Connecting-IP'),
   );

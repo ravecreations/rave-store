@@ -782,11 +782,11 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
     inAppQuote = quoteFor(shipTo.country);
     const shipOptions = inAppQuote.options;
     if (shipOptions.length === 0) return shippingProblem(shipTo.country, inAppQuote);
-    const wantLabel =
-      typeof (body as { shipping_label?: unknown }).shipping_label === "string"
-        ? (body as { shipping_label: string }).shipping_label
-        : null;
-    chosen = wantLabel ? shipOptions.find((o) => o.label === wantLabel) : shipOptions[0];
+    const wantLabel = (body as { shipping_label?: unknown }).shipping_label;
+    if (wantLabel !== undefined && (typeof wantLabel !== "string" || !wantLabel.trim())) {
+      return cjson({ error: '"shipping_label" must be a non-empty string.' }, 400);
+    }
+    chosen = wantLabel === undefined ? shipOptions[0] : shipOptions.find((o) => o.label === wantLabel);
     if (!chosen) {
       return cjson(
         {

@@ -277,11 +277,15 @@ const shell = buildShellModel({
             return;
           if (location.pathname === '/cart') return;
           e.preventDefault();
-          await fetch('/api/cart', {
+          const response = await fetch('/api/cart', {
             method: 'POST',
             headers: { 'X-Partial': '1' },
             body: new URLSearchParams(new FormData(form)),
           });
+          if (response.redirected) {
+            location.assign(response.url);
+            return;
+          }
           await refresh();
           open();
         });
