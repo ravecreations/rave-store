@@ -17,6 +17,17 @@ if (!(await accountsEnabled())) return Astro.redirect('/', 303);
 // Already signed in → account.
 if (await getCustomerEmail(Astro.cookies)) return Astro.redirect('/account', 303);
 
+const settings = Astro.locals.settings;
+if (!settings || (settings.turnstileEnabled && !settings.turnstileSiteKey)) {
+  return new Response('Sign-in is temporarily unavailable.', { status: 503 });
+}
+const tsSecret = settings.turnstileEnabled
+  ? await getSecret(env.DB, 'turnstile_secret_key').catch(() => null)
+  : null;
+if (settings.turnstileEnabled && !tsSecret) {
+  return new Response('Sign-in is temporarily unavailable.', { status: 503 });
+}
+
 let sent = false;
 let error = Astro.url.searchParams.get('error') === 'expired'
   ? 'That link is no longer valid. Request a new one.'
@@ -28,13 +39,10 @@ if (Astro.request.method === 'POST') {
   if (form === null) return new Response('Sign-in form is too large.', { status: 413 });
   const email = String(form.get('email') ?? '');
   // Bot challenge (if enabled in Settings → Bot protection): verify with the vault secret.
-  const turnstileEnabled = Astro.locals.settings?.turnstileEnabled === true;
-  const tsSecret = turnstileEnabled
-    ? await getSecret(env.DB, 'turnstile_secret_key')
-    : null;
+  const token = form.get(TURNSTILE_FIELD);
   const tsOk = await verifyConfiguredTurnstile(
-    turnstileEnabled,
-    form.get(TURNSTILE_FIELD)?.toString(),
+    settings.turnstileEnabled,
+    typeof token === 'string' ? token : null,
     tsSecret,
     Astro.request.headers.get('CF-Connecting-IP'),
   );

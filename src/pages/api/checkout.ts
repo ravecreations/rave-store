@@ -899,18 +899,13 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
         })),
         note: "Pay the BOLT11 `lightning.invoice` from any Lightning wallet — the total includes shipping, and the order captures your ship_to address. Settlement is confirmed by the webhook.",
       });
-    } catch (error) {
+    } catch {
       // The Lightning node can be briefly unreachable. Release the held stock and
       // the guest credential, and return a retryable 503 rather than a 500, so an
       // agent can back off + retry.
       await releaseInventoryReservation(env.DB, lnPublicId, purgeStockProductCache);
       await deleteGuestAccessIfUnsettled(env.DB, lnPublicId);
-      console.error(
-        JSON.stringify({
-          event: "lightning_invoice_failed",
-          message: error instanceof Error ? error.message : String(error),
-        }),
-      );
+      console.error(JSON.stringify({ event: "lightning_invoice_failed", rail: method }));
       return cjson(
         {
           error: "Lightning is temporarily unavailable. Retry shortly, or use another method.",

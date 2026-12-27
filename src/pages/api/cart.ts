@@ -59,6 +59,9 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
     return redirect(`/products/${product.slug}?error=${encodeURIComponent(selection.error)}`, 303);
   }
   const { variant, extras } = selection;
+  if ((variant?.stock ?? product.stock) <= 0) {
+    return redirect(`/products/${product.slug}?error=Sold+out`, 303);
+  }
 
   const key = cartKey(
     product.public_id,

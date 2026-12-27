@@ -344,7 +344,7 @@ if (isPost) {
               });
               if (!minted.payUrl) throw new Error('Lightning backend did not return a payment URL.');
               return Astro.redirect(minted.payUrl, 303);
-            } catch (error) {
+            } catch {
               // The Lightning node (e.g. LNbits) can be briefly unreachable. Free
               // the whole claim — held stock AND the guest credential — and show
               // a retryable message instead of a 500, so the shopper can try
@@ -355,7 +355,6 @@ if (isPost) {
                 JSON.stringify({
                   event: rail === 'lightning' ? 'lightning_invoice_failed' : 'checkout_create_failed',
                   rail,
-                  message: error instanceof Error ? error.message : String(error),
                 }),
               );
               errors.push(
