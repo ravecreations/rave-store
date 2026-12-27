@@ -13,6 +13,7 @@
  */
 const VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 const VERIFY_TIMEOUT_MS = 5_000;
+const MAX_TOKEN_LENGTH = 2_048;
 
 /** The form field Turnstile injects into the surrounding form. */
 export const TURNSTILE_FIELD = "cf-turnstile-response";
@@ -42,7 +43,7 @@ export async function verifyTurnstileToken(
   secret: string,
   remoteIp?: string | null,
 ): Promise<boolean> {
-  if (!token) return false;
+  if (!token || token.length > MAX_TOKEN_LENGTH) return false;
   const body = new URLSearchParams();
   body.set("secret", secret);
   body.set("response", token);

@@ -213,7 +213,7 @@ const addr = {
   city: fld('city') || (prefill?.city ?? ''),
   state: fld('state') || (prefill?.state ?? ''),
   postal: fld('postal') || (prefill?.postal ?? ''),
-  country: (form?.has('country')
+  country: (isPost && (!prefill || form?.has('country'))
     ? fld('country')
     : prefill?.country || geoDefault || knownCountries[0] || 'US').toUpperCase(),
 };

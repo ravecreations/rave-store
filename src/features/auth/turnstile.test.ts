@@ -48,6 +48,16 @@ describe("verifyTurnstileToken", () => {
     expect(await verifyTurnstileToken("tok", SECRET)).toBe(false);
   });
 
+  it("rejects tokens above the Siteverify limit without making a request", async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ success: true })));
+    vi.stubGlobal("fetch", fetchMock);
+
+    expect(await verifyTurnstileToken("x".repeat(2_049), SECRET)).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(await verifyTurnstileToken("x".repeat(2_048), SECRET)).toBe(true);
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
   it("fails closed when fetch throws", async () => {
     vi.stubGlobal(
       "fetch",
