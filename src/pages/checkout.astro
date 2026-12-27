@@ -43,7 +43,10 @@ if (isPost) {
   }
   if (!form) return new Response('Checkout body is too large.', { status: 413 });
 }
-const fld = (name: string) => (form?.get(name) ?? '').toString().trim();
+const fld = (name: string) => {
+  const value = form?.get(name);
+  return typeof value === 'string' ? value.trim() : '';
+};
 
 /**
  * The in-app shipping checkout, shared by every rail that cannot collect a
