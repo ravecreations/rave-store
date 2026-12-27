@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { signSession, verifySession, constantTimeEqual } from './session';
 
 const KEY = 'auth-secret-high-entropy'; // signing key (AUTH_SECRET)
@@ -39,6 +39,24 @@ describe('session sign/verify', () => {
     expect(await verifySession('v1.123', KEY, CRED, NOW)).toBe(false);
     expect(await verifySession('v1.123.abc', KEY, CRED, NOW)).toBe(false); // 3 parts → invalid now
     expect(await verifySession('v2.123.abc.def', KEY, CRED, NOW)).toBe(false);
+  });
+
+  it('rejects malformed fields before calling Web Crypto', async () => {
+    const token = await signSession(KEY, CRED, 3600, NOW);
+    const [, exp, tag, sig] = token.split('.');
+    const importKey = vi.spyOn(crypto.subtle, 'importKey');
+    try {
+      for (const malformed of [
+        `v1.${exp}.invalid.${sig}`,
+        `v1.${exp}.${tag}.invalid`,
+        `v1.0${exp}.${tag}.${sig}`,
+      ]) {
+        expect(await verifySession(malformed, KEY, CRED, NOW)).toBe(false);
+      }
+      expect(importKey).not.toHaveBeenCalled();
+    } finally {
+      importKey.mockRestore();
+    }
   });
 });
 

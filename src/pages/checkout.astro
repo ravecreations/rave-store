@@ -204,7 +204,8 @@ const DEMO_ADDRESS = {
   postal: '12345',
   country: (geoDefault || knownCountries[0] || 'US').toUpperCase(),
 };
-const prefill = rail === 'demo' && !form?.has('email') ? DEMO_ADDRESS : null;
+const hasSubmittedAddress = Object.keys(DEMO_ADDRESS).some((field) => form?.has(field));
+const prefill = rail === 'demo' && !hasSubmittedAddress ? DEMO_ADDRESS : null;
 const addr = {
   email: fld('email') || (prefill?.email ?? ''),
   name: fld('name') || (prefill?.name ?? ''),

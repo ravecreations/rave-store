@@ -64,9 +64,11 @@ export async function verifySession(
   const parts = token.split('.');
   if (parts.length !== 4) return false;
   const [prefix, expStr, tag, sig] = parts;
-  if (prefix !== PREFIX) return false;
+  // Cookies with invalid fields cannot be minted by signSession. Reject them
+  // before asking Web Crypto to derive the credential tag or signature.
+  if (prefix !== PREFIX || !/^[0-9a-f]{16}$/.test(tag) || !/^[0-9a-f]{64}$/.test(sig)) return false;
   const exp = Number(expStr);
-  if (!Number.isFinite(exp) || exp <= Math.floor(nowSeconds)) return false;
+  if (!Number.isSafeInteger(exp) || String(exp) !== expStr || exp <= Math.floor(nowSeconds)) return false;
   // Credential changed (password rotated) → tag no longer matches → reject.
   if (!constantTimeEqual(tag, await credentialTag(signingKey, credential))) return false;
   const expected = await hmacHex(signingKey, `${PREFIX}.${expStr}.${tag}`);

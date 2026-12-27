@@ -564,6 +564,15 @@ if [[ "$demo_page_status" != "200" ]]; then
   exit 1
 fi
 
+demo_partial_address="$(curl --max-time 30 --fail --silent --show-error \
+  -H "Origin: http://127.0.0.1:$test_port" \
+  --data "method=demo&product_id=$tee_public_id&name=Demo+Shopper" \
+  "http://127.0.0.1:$test_port/checkout")"
+if [[ "$demo_partial_address" != *"A valid email is required."* ]]; then
+  echo "D1 integration failed: demo checkout filled in a partially submitted address" >&2
+  exit 1
+fi
+
 # An explicitly invalid buy-now selector must not substitute items from the cart.
 for path in '/express?product_id=123' '/checkout?method=demo&product_id=123' '/checkout?method=unknown'; do
   invalid_status="$(curl --max-time 30 --silent --output /dev/null --write-out '%{http_code}' \
