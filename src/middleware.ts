@@ -133,12 +133,17 @@ async function gate(context: APIContext, next: MiddlewareNext): Promise<Response
 
   const signingKey = env.AUTH_SECRET;
   if (hash && signingKey) {
-    const signedIn = await verifySession(
-      context.cookies.get(ADMIN_SESSION_COOKIE)?.value,
-      signingKey,
-      hash,
-      Date.now() / 1000,
-    );
+    let signedIn: boolean;
+    try {
+      signedIn = await verifySession(
+        context.cookies.get(ADMIN_SESSION_COOKIE)?.value,
+        signingKey,
+        hash,
+        Date.now() / 1000,
+      );
+    } catch {
+      return new Response("Admin sign-in is temporarily unavailable.", { status: 503 });
+    }
     if (signedIn) {
       context.locals.adminAuthenticated = true;
       if (ratePath === "/admin/login") return context.redirect("/admin", 303);
