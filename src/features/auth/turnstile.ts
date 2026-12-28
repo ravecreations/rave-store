@@ -51,6 +51,8 @@ export async function verifyTurnstileToken(
   try {
     const res = await fetch(VERIFY_URL, {
       method: "POST",
+      // Keep the verification secret on the fixed Siteverify origin.
+      redirect: "error",
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body,
       signal: AbortSignal.timeout(VERIFY_TIMEOUT_MS),

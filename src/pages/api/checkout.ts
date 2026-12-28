@@ -123,6 +123,11 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
   const form = await readCheckoutForm(request).catch(() => undefined);
   if (form === undefined) return new Response("Invalid checkout form.", { status: 400 });
   if (form === null) return new Response("Checkout body is too large.", { status: 413 });
+  for (const field of ["product_id", "variant_id", "method", "country"]) {
+    if (form.getAll(field).length > 1) {
+      return new Response(`Submit only one ${field} value.`, { status: 400 });
+    }
+  }
   const origin = url.origin;
   const settings = await getStoreSettings(env.DB);
   if (!settings.cartEnabled) return redirect("/", 303);

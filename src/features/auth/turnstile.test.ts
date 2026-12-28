@@ -18,6 +18,7 @@ describe("verifyTurnstileToken", () => {
 
     expect(await verifyTurnstileToken("tok", SECRET, "1.2.3.4")).toBe(true);
     const [, init] = fetchMock.mock.calls[0];
+    expect(init?.redirect).toBe("error");
     const body = (init as RequestInit).body?.toString() ?? "";
     expect(body).toContain("secret=test-secret");
     expect(body).toContain("response=tok");
