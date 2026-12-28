@@ -42,7 +42,7 @@ describe("getBtcRate", () => {
     expect(rate).toBe(100_000);
     expect(fetchMock).toHaveBeenCalledWith(
       "https://api.example.com/prices/BTC-USD/spot",
-      expect.anything(),
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
   });
 
@@ -63,6 +63,17 @@ describe("getBtcRate", () => {
       vi.fn(async () => new Response("nope", { status: 502 })),
     );
     await expect(getBtcRate("usd", URL_TMPL)).rejects.toThrow();
+  });
+
+  it("uses the new source when the rate URL changes within the TTL", async () => {
+    const response = (amount: string) => Response.json({ data: { amount } });
+    const fetchMock = vi.fn().mockResolvedValueOnce(response("90000"))
+      .mockResolvedValueOnce(response("100000"));
+    vi.stubGlobal("fetch", fetchMock);
+
+    expect(await getBtcRate("usd", URL_TMPL)).toBe(90_000);
+    expect(await getBtcRate("usd", URL_TMPL.replace("api.", "alternate."))).toBe(100_000);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it("throws on an unparseable price", async () => {

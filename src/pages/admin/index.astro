@@ -8,9 +8,10 @@ import { countCustomers } from '../../features/customers/db';
 import { orderReference } from '../../features/orders/number';
 import RevenueChart from '../../components/RevenueChart.astro';
 
-// First-run onboarding: bounce to the setup wizard until it's been completed.
-// (settings is populated by middleware; absent/incomplete → wizard.)
-if (!Astro.locals.settings?.setupComplete) return Astro.redirect('/admin/setup', 302);
+// A failed settings read must not look like an unfinished first-run setup.
+const settings = Astro.locals.settings;
+if (!settings) return new Response('Admin dashboard is temporarily unavailable.', { status: 503 });
+if (!settings.setupComplete) return Astro.redirect('/admin/setup', 302);
 
 const stats = await orderStats(env.DB);
 const productCount = await countAllProducts(env.DB);

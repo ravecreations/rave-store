@@ -12,6 +12,7 @@ interface CachedRate {
 }
 
 const RATE_TTL_MS = 60_000;
+const RATE_FETCH_TIMEOUT_MS = 5_000;
 const cache = new Map<string, CachedRate>();
 
 /** Test seam: drop the in-memory rate cache. */
@@ -26,18 +27,22 @@ export function clearRateCache(): void {
  */
 export async function getBtcRate(currency: string, rateUrl: string): Promise<number> {
   const cur = currency.toUpperCase();
-  const hit = cache.get(cur);
+  const url = rateUrl.replace("{currency}", cur);
+  const cacheKey = JSON.stringify([cur, url]);
+  const hit = cache.get(cacheKey);
   if (hit && Date.now() - hit.at < RATE_TTL_MS) return hit.fiatPerBtc;
 
-  const url = rateUrl.replace("{currency}", cur);
-  const res = await fetch(url, { headers: { accept: "application/json" } });
+  const res = await fetch(url, {
+    headers: { accept: "application/json" },
+    signal: AbortSignal.timeout(RATE_FETCH_TIMEOUT_MS),
+  });
   if (!res.ok) throw new Error(`BTC rate fetch failed: ${res.status}`);
   const body = (await res.json()) as { data?: { amount?: string } };
   const fiatPerBtc = Number(body?.data?.amount);
   if (!Number.isFinite(fiatPerBtc) || fiatPerBtc <= 0) {
     throw new Error(`BTC rate unparseable for ${cur}`);
   }
-  cache.set(cur, { fiatPerBtc, at: Date.now() });
+  cache.set(cacheKey, { fiatPerBtc, at: Date.now() });
   return fiatPerBtc;
 }
 
