@@ -45,8 +45,11 @@ if (Astro.request.method === 'POST') {
   const form = await readAuthForm(Astro.request).catch(() => undefined);
   if (form === undefined) return new Response('Invalid sign-in form.', { status: 400 });
   if (form === null) return new Response('Sign-in form is too large.', { status: 413 });
-  const password = form.get('password');
-  const token = form.get(TURNSTILE_FIELD);
+  const [password, duplicatePassword] = form.getAll('password');
+  const [token, duplicateToken] = form.getAll(TURNSTILE_FIELD);
+  if (duplicatePassword !== undefined || duplicateToken !== undefined) {
+    return new Response('Invalid sign-in form.', { status: 400 });
+  }
   const tsOk = await verifyConfiguredTurnstile(
     settings.turnstileEnabled,
     typeof token === 'string' ? token : null,

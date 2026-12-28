@@ -959,6 +959,13 @@ if [[ "$failed_login" != "401" ]]; then
   exit 1
 fi
 
+duplicate_password_status="$(curl --max-time 30 --silent --output /dev/null --write-out '%{http_code}' \
+  -H "origin: $admin_origin" --data 'password=first&password=second' "$admin_origin/admin/login")"
+if [[ "$duplicate_password_status" != "400" ]]; then
+  echo "D1 integration failed: duplicate admin password fields returned HTTP $duplicate_password_status" >&2
+  exit 1
+fi
+
 admin_login="$(curl --max-time 30 --silent --output /dev/null --write-out '%{http_code} %{redirect_url}' \
   --cookie-jar "$admin_cookies" -H "origin: $admin_origin" \
   --data-urlencode "password=$admin_password" "$admin_origin/admin/login")"

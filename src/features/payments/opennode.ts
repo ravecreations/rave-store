@@ -19,6 +19,7 @@ import { toMajorUnits } from "../../money";
  * Webhooks are verified by HMAC: `hashed_order == HMAC-SHA256(api_key, id)`.
  */
 const DEFAULT_BASE = "https://api.opennode.com";
+const CHARGE_CREATE_TIMEOUT_MS = 10_000;
 
 async function hmacSha256Hex(key: string, message: string): Promise<string> {
   const k = await crypto.subtle.importKey(
@@ -53,6 +54,7 @@ export function createOpenNodeProvider(
       const res = await fetch(`${base}/v1/charges`, {
         method: "POST",
         headers: { Authorization: apiKey, "content-type": "application/json" },
+        signal: AbortSignal.timeout(CHARGE_CREATE_TIMEOUT_MS),
         body: JSON.stringify({
           amount: toMajorUnits(totalCents, currency), // OpenNode wants the fiat main-unit amount (currency-scaled)
           currency: currency.toUpperCase(),

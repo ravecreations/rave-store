@@ -55,6 +55,33 @@ function webhookBody(fields: Record<string, string>): string {
   return new URLSearchParams(fields).toString();
 }
 
+it("surfaces a charge creation timeout without retrying the request", async () => {
+  const controller = new AbortController();
+  const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(controller.signal);
+  const fetchCharge = vi.fn((_url: string, init: RequestInit) =>
+    new Promise<Response>((_resolve, reject) => {
+      init.signal?.addEventListener("abort", () => reject(init.signal?.reason), { once: true });
+    }),
+  );
+  vi.stubGlobal("fetch", fetchCharge);
+  try {
+    const provider = createOpenNodeProvider(fakeDb(null), KEY);
+    const result = provider.createCheckout({
+      lineItems: [{ name: "Mug", quantity: 1, amountCents: 2100, currency: "usd" }],
+      successUrl: "https://shop.example/order/pending",
+      cancelUrl: "https://shop.example/cart",
+    });
+    const timeoutError = new DOMException("Timed out", "TimeoutError");
+    controller.abort(timeoutError);
+    await expect(result).rejects.toBe(timeoutError);
+    expect(timeout).toHaveBeenCalledWith(10_000);
+    expect(fetchCharge).toHaveBeenCalledTimes(1);
+  } finally {
+    timeout.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});
+
 describe("OpenNode provider — verifyWebhook", () => {
   afterEach(() => vi.unstubAllGlobals());
 
