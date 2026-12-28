@@ -770,6 +770,14 @@ if [[ "$unavailable_status" != "503" ]]; then
   echo "D1 integration failed: unreadable payment credentials returned HTTP $unavailable_status" >&2
   exit 1
 fi
+blank_country_redirect="$(curl --max-time 30 --silent --show-error --output /dev/null --write-out '%{redirect_url}' \
+  -H "origin: http://127.0.0.1:$test_port" \
+  --data "product_id=$sample_id&method=stripe&country=" \
+  "http://127.0.0.1:$test_port/api/checkout")"
+if [[ "$blank_country_redirect" != *'error=Choose%20a%20valid%20shipping%20country.' ]]; then
+  echo "D1 integration failed: explicitly blank Stripe destination did not report validation error" >&2
+  exit 1
+fi
 bunx wrangler d1 execute DB --local --persist-to "$state_dir" \
   --command "INSERT INTO settings (key, value) VALUES ('demo_payment_enabled', '1'), ('cart_enabled', '0');" >/dev/null
 paused_status="$(curl --max-time 30 --silent --output /dev/null --write-out '%{http_code}' \

@@ -34,6 +34,8 @@ declare namespace App {
   interface Locals extends CloudflareRuntime {
     adminEmail?: string;
     adminAuthenticated?: boolean;
+    /** Server-only password hash read by the standalone login gate. */
+    adminLoginHash?: string;
     /** Runtime settings overlay (store name etc.), loaded once per request. */
     settings?: import("./features/settings/db").StoreSettings;
     /** Resolved header/footer navigation, batched with settings so uncached

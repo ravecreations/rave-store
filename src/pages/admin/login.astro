@@ -13,7 +13,10 @@ if (Astro.locals.adminAuthenticated) return Astro.redirect('/admin', 303);
 
 let hash: string | null;
 try {
-  hash = await adminPasswordHash(env.DB);
+  // Production already loaded the credential in middleware. Reuse that
+  // snapshot so a second D1 read can't fail or yield a different credential.
+  hash = Astro.locals.adminLoginHash ??
+    (import.meta.env.DEV ? await adminPasswordHash(env.DB) : null);
 } catch {
   return new Response('Admin sign-in is temporarily unavailable.', { status: 503 });
 }

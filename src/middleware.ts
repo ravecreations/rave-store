@@ -157,6 +157,7 @@ async function gate(context: APIContext, next: MiddlewareNext): Promise<Response
       if (!env.AUTH_RATE_LIMITER || rateLimitUnavailable) {
         return new Response("Admin sign-in is temporarily unavailable.", { status: 503 });
       }
+      context.locals.adminLoginHash = hash;
       return next();
     }
     if (ratePath.startsWith("/api/")) {

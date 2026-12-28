@@ -270,19 +270,20 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
   // collects + confirms the full address on its page; this just sets which rates
   // it shows. Falls back to the first zone's country (e.g. buy-now, no selector).
   const countryField = form.get("country");
-  const selectedCountry = countryField == null ? null : String(countryField).trim().toUpperCase();
+  const selectedCountry = typeof countryField === "string" ? countryField.trim().toUpperCase() : "";
+  if (shippingApplies && countryField !== null && !isCountryCode(selectedCountry)) {
+    return redirect(
+      `${errorPath}?error=${encodeURIComponent("Choose a valid shipping country.")}`,
+      303,
+    );
+  }
   // Nullable on purpose: an invented fallback (say 'US' for a CU-only store)
   // would fail later as "we don't ship to US" — true but useless. The absence of
   // ANY Stripe-supported configured country is its own, configuration-level
   // problem and gets named as such before quoting or reserving.
   const stripeFallbackCountry =
     stripeAllowedCountries(shipCalc.allowedCountries(), shipCalc.hasCatchAll())[0] ?? null;
-  // Absent → the supported fallback. PRESENT → taken as supplied, even when
-  // malformed: stripeSessionDestination rejects anything that is not a real
-  // alpha-2 code, so 'USA' becomes a refusal, not a silent quote for a
-  // destination the shopper never chose. (Empty string counts as absent — that
-  // is a selector that submitted nothing, not a chosen value.)
-  const shipCountry = selectedCountry ? selectedCountry : stripeFallbackCountry;
+  const shipCountry = countryField === null ? stripeFallbackCountry : selectedCountry;
   if (shippingApplies && shipCountry == null) {
     return redirect(
       `${errorPath}?error=${encodeURIComponent(
