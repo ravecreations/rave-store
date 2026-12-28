@@ -27,8 +27,11 @@ if (Astro.request.method === 'POST') {
   // Validate everything BEFORE persisting anything, so a bad field never half-saves.
   if (!tz) timeZoneError = 'Enter a valid IANA time zone, such as UTC or America/New_York.';
 
-  const password = form.get('admin_password');
-  if (canInitializePassword && password !== null && password !== '') {
+  const [password, duplicatePassword] = form.getAll('admin_password');
+  if (canInitializePassword && duplicatePassword !== undefined) {
+    return new Response('Invalid setup form.', { status: 400 });
+  }
+  if (canInitializePassword && password !== undefined && password !== '') {
     if (typeof password !== 'string' || password.length < MIN_ADMIN_PASSWORD_LENGTH ||
         password.length > MAX_ADMIN_PASSWORD_LENGTH) {
       passwordError = `Use ${MIN_ADMIN_PASSWORD_LENGTH} to ${MAX_ADMIN_PASSWORD_LENGTH} characters.`;

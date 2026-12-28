@@ -581,6 +581,14 @@ if [[ "$demo_blank_rate" != *"Please choose a shipping option."* ]]; then
   echo "D1 integration failed: demo checkout defaulted an explicitly blank shipping option" >&2
   exit 1
 fi
+duplicate_rate_status="$(curl --max-time 30 --silent --show-error --output /dev/null --write-out '%{http_code}' \
+  -H "origin: http://127.0.0.1:$test_port" \
+  --data "method=demo&product_id=$tee_public_id&shipping_label=First&shipping_label=Second" \
+  "http://127.0.0.1:$test_port/checkout")"
+if [[ "$duplicate_rate_status" != "400" ]]; then
+  echo "D1 integration failed: ambiguous shipping option returned HTTP $duplicate_rate_status" >&2
+  exit 1
+fi
 
 # An explicitly invalid buy-now selector must not substitute items from the cart.
 for path in '/express?product_id=123' '/checkout?method=demo&product_id=123' '/checkout?method=unknown'; do

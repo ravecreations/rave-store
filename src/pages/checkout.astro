@@ -42,6 +42,14 @@ if (isPost) {
     return new Response('Invalid checkout form.', { status: 400 });
   }
   if (!form) return new Response('Checkout body is too large.', { status: 413 });
+  for (const field of [
+    'method', 'product_id', 'variant_id', 'shipping_label',
+    'email', 'name', 'line1', 'line2', 'city', 'state', 'postal', 'country',
+  ]) {
+    if (form.getAll(field).length > 1) {
+      return new Response(`Submit only one ${field} value.`, { status: 400 });
+    }
+  }
 }
 const fld = (name: string) => {
   const value = form?.get(name);
