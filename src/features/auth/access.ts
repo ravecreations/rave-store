@@ -49,6 +49,8 @@ function isRsaVerificationKey(value: unknown): value is Jwk {
 
 async function fetchKeys(base: string): Promise<Jwk[]> {
   const res = await fetch(`${base}/cdn-cgi/access/certs`, {
+    // Trust only the keys served by the configured Access team endpoint.
+    redirect: 'error',
     signal: AbortSignal.timeout(JWKS_FETCH_TIMEOUT_MS),
   });
   if (!res.ok) throw new Error(`Access JWKS fetch failed: ${res.status}`);

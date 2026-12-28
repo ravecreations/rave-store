@@ -20,6 +20,7 @@ import { toMajorUnits } from "../../money";
  */
 const DEFAULT_BASE = "https://api.opennode.com";
 const CHARGE_CREATE_TIMEOUT_MS = 10_000;
+const CHARGE_LOOKUP_TIMEOUT_MS = 5_000;
 
 async function hmacSha256Hex(key: string, message: string): Promise<string> {
   const k = await crypto.subtle.importKey(
@@ -126,6 +127,7 @@ export function createOpenNodeProvider(
         const response = await fetch(`${base}/v2/charge/${encodeURIComponent(id)}`, {
           headers: { Authorization: apiKey },
           redirect: "error",
+          signal: AbortSignal.timeout(CHARGE_LOOKUP_TIMEOUT_MS),
         });
         if (!response.ok) throw new Error(`Charge lookup returned ${response.status}`);
         const { data } = await response.json<{ data?: { id?: string; status?: string } }>();

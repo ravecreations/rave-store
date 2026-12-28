@@ -63,6 +63,10 @@ describe('verifyAccessJwt', () => {
   it('accepts a valid token and returns the email', async () => {
     const id = await verifyAccessJwt(await signJwt(payload()), { teamDomain: TEAM, aud: AUD });
     expect(id?.email).toBe('admin@example.com');
+    expect(fetch).toHaveBeenCalledWith(
+      `${TEAM}/cdn-cgi/access/certs`,
+      expect.objectContaining({ redirect: 'error' }),
+    );
   });
 
   it('makes one lookup when the current key set does not contain the requested key', async () => {

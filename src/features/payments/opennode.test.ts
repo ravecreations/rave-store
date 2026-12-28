@@ -103,6 +103,7 @@ describe("OpenNode provider — verifyWebhook", () => {
     expect(fetchCharge).toHaveBeenCalledWith(`https://api.opennode.com/v2/charge/${CHARGE_ID}`, {
       headers: { Authorization: KEY },
       redirect: "error",
+      signal: expect.any(AbortSignal),
     });
     expect(result.type).toBe("opennode.paid");
     expect(result.order?.providerSessionId).toBe(CHARGE_ID);
@@ -169,6 +170,26 @@ describe("OpenNode provider — verifyWebhook", () => {
     await expect(provider.verifyWebhook(payload, new Headers())).rejects.toBeInstanceOf(
       WebhookLookupError,
     );
+  });
+
+  it("reports a charge lookup timeout as retryable", async () => {
+    const deadline = new DOMException("Timed out", "TimeoutError");
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(AbortSignal.abort(deadline));
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init: RequestInit) => {
+      init.signal?.throwIfAborted();
+      return new Response();
+    }));
+    try {
+      const provider = createOpenNodeProvider(fakeDb(pendingRow), KEY);
+      const payload = webhookBody({ id: CHARGE_ID, hashed_order: await hmacHex(KEY, CHARGE_ID) });
+      await expect(provider.verifyWebhook(payload, new Headers())).rejects.toMatchObject({
+        constructor: WebhookLookupError,
+        cause: deadline,
+      });
+      expect(timeout).toHaveBeenCalledWith(5_000);
+    } finally {
+      timeout.mockRestore();
+    }
   });
 
   it("reports pending payment database outages as retryable", async () => {
