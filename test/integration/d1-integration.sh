@@ -591,7 +591,7 @@ if [[ "$duplicate_rate_status" != "400" ]]; then
 fi
 
 # An explicitly invalid buy-now selector must not substitute items from the cart.
-for path in '/express?product_id=123' '/checkout?method=demo&product_id=123' '/checkout?method=unknown'; do
+for path in '/express?product_id=123' '/express?product_id=&product_id=123' '/checkout?method=demo&product_id=123' '/checkout?method=unknown'; do
   invalid_status="$(curl --max-time 30 --silent --output /dev/null --write-out '%{http_code}' \
     --cookie "$cookie_jar" "http://127.0.0.1:$test_port$path")"
   if [[ "$invalid_status" != "400" ]]; then

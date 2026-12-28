@@ -50,26 +50,24 @@ if (Astro.request.method === 'POST') {
   if (duplicatePassword !== undefined || duplicateToken !== undefined) {
     return new Response('Invalid sign-in form.', { status: 400 });
   }
-  const tsOk = await verifyConfiguredTurnstile(
+  if (typeof password !== 'string' || password.length === 0 ||
+      password.length > MAX_ADMIN_PASSWORD_LENGTH) {
+    error = 'Incorrect password.';
+  } else if (!(await verifyConfiguredTurnstile(
     settings.turnstileEnabled,
     typeof token === 'string' ? token : null,
     tsSecret,
     Astro.request.headers.get('CF-Connecting-IP'),
-  );
-
-  if (!tsOk) {
+  ))) {
     error = 'Verification failed — please try again.';
   } else {
-    if (typeof password === 'string' && password.length > 0 &&
-        password.length <= MAX_ADMIN_PASSWORD_LENGTH) {
-      try {
-        if (await verifyPassword(password, hash)) {
-          await setAdminSession(Astro.cookies, signingKey, hash, Astro.url.protocol === 'https:');
-          return Astro.redirect('/admin', 303);
-        }
-      } catch {
-        return new Response('Admin sign-in is temporarily unavailable.', { status: 503 });
+    try {
+      if (await verifyPassword(password, hash)) {
+        await setAdminSession(Astro.cookies, signingKey, hash, Astro.url.protocol === 'https:');
+        return Astro.redirect('/admin', 303);
       }
+    } catch {
+      return new Response('Admin sign-in is temporarily unavailable.', { status: 503 });
     }
     error = 'Incorrect password.';
   }

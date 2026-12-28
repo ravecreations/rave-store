@@ -26,6 +26,12 @@ const isPost = Astro.request.method === 'POST';
 const form = isPost ? await readCheckoutForm(Astro.request).catch(() => undefined) : null;
 if (isPost && form === undefined) return new Response('Invalid express checkout form.', { status: 400 });
 if (isPost && form === null) return new Response('Checkout body is too large.', { status: 413 });
+for (const field of ['product_id', 'variant_id']) {
+  const fields = form?.has(field) ? form : Astro.url.searchParams;
+  if (fields.getAll(field).length > 1) {
+    return new Response(`Submit only one ${field} value.`, { status: 400 });
+  }
+}
 const fld = (n: string) => (form?.get(n) ?? Astro.url.searchParams.get(n) ?? '').toString().trim();
 
 interface DisplayLine {
