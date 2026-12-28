@@ -573,6 +573,15 @@ if [[ "$demo_partial_address" != *"A valid email is required."* ]]; then
   exit 1
 fi
 
+demo_blank_rate="$(curl --max-time 30 --fail --silent --show-error \
+  -H "Origin: http://127.0.0.1:$test_port" \
+  --data "method=demo&product_id=$tee_public_id&shipping_label=" \
+  "http://127.0.0.1:$test_port/checkout")"
+if [[ "$demo_blank_rate" != *"Please choose a shipping option."* ]]; then
+  echo "D1 integration failed: demo checkout defaulted an explicitly blank shipping option" >&2
+  exit 1
+fi
+
 # An explicitly invalid buy-now selector must not substitute items from the cart.
 for path in '/express?product_id=123' '/checkout?method=demo&product_id=123' '/checkout?method=unknown'; do
   invalid_status="$(curl --max-time 30 --silent --output /dev/null --write-out '%{http_code}' \
@@ -887,9 +896,19 @@ if [[ "$unconfigured_setup" != "503" ]]; then
   exit 1
 fi
 
+bunx wrangler d1 execute DB --local --persist-to "$state_dir" \
+  --command "INSERT INTO settings (key, value) VALUES ('admin_password_hash', 'invalid-password-hash');" >/dev/null
+for admin_path in /admin /admin/login /api/admin/products; do
+  malformed_admin_status="$(curl --max-time 30 --silent --output /dev/null --write-out '%{http_code}' "$admin_origin$admin_path")"
+  if [[ "$malformed_admin_status" != "503" ]]; then
+    echo "D1 integration failed: malformed credential returned HTTP $malformed_admin_status for $admin_path" >&2
+    exit 1
+  fi
+done
+
 admin_hash="$(bun -e 'import { hashPassword } from "./src/features/auth/password.ts"; console.log(await hashPassword(process.argv[1]));' "$admin_password")"
 bunx wrangler d1 execute DB --local --persist-to "$state_dir" \
-  --command "INSERT INTO settings (key, value) VALUES ('admin_password_hash', '$admin_hash'), ('turnstile_enabled', '1');" >/dev/null
+  --command "UPDATE settings SET value = '$admin_hash' WHERE key = 'admin_password_hash'; INSERT INTO settings (key, value) VALUES ('turnstile_enabled', '1');" >/dev/null
 
 missing_site_key="$(curl --max-time 30 --silent --output /dev/null --write-out '%{http_code}' "$admin_origin/admin/login")"
 if [[ "$missing_site_key" != "503" ]]; then

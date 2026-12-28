@@ -4,6 +4,7 @@ import { env } from "cloudflare:workers";
 import { ADMIN_SESSION_COOKIE, adminPasswordHash } from "./features/auth/admin";
 import { accessGateDecision } from "./features/auth/accessGate";
 import { verifyAccessJwt } from "./features/auth/access";
+import { isValidPasswordHash } from "./features/auth/password";
 import { verifySession } from "./features/auth/session";
 import { getStoreSettings, parseStoreSettings, STORE_SETTINGS_SQL } from "./features/settings/db";
 import {
@@ -133,6 +134,9 @@ async function gate(context: APIContext, next: MiddlewareNext): Promise<Response
 
   const signingKey = env.AUTH_SECRET;
   if (hash && signingKey) {
+    if (!isValidPasswordHash(hash)) {
+      return new Response("Admin authentication is not configured.", { status: 503 });
+    }
     let signedIn: boolean;
     try {
       signedIn = await verifySession(

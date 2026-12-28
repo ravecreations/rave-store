@@ -266,8 +266,9 @@ if (isPost) {
     } else {
       stage = 'shipping';
       // Demo auto-picks the first rate — the rate step is also skipped.
-      const chosenLabel = fld('shipping_label') || (rail === 'demo' ? (options[0]?.label ?? '') : '');
-      if (chosenLabel) {
+      const submittedLabel = form?.get('shipping_label');
+      const chosenLabel = submittedLabel ?? (rail === 'demo' ? options[0]?.label : undefined);
+      if (chosenLabel !== undefined) {
         const chosen = options.find((o) => o.label === chosenLabel);
         if (!chosen) {
           errors.push('Please choose a shipping option.');
