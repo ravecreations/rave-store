@@ -108,8 +108,7 @@ async function gate(context: APIContext, next: MiddlewareNext): Promise<Response
         return rateLimitedResponse(ratePath);
       }
     } catch (error) {
-      // Continue to the route gate. Standalone password sign-in requires a
-      // working limiter, while checkout and search can continue.
+      // Sign-in routes check availability before accepting submissions.
       console.error(
         JSON.stringify({
           event: "rate_limit_error",
@@ -120,6 +119,10 @@ async function gate(context: APIContext, next: MiddlewareNext): Promise<Response
       );
       rateLimitUnavailable = true;
     }
+  }
+
+  if (ratePath === "/account/login" && rateLimitUnavailable && !import.meta.env.DEV) {
+    return new Response("Sign-in is temporarily unavailable.", { status: 503 });
   }
 
   if (!isProtected(ratePath)) return next();

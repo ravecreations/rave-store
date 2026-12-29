@@ -7,7 +7,8 @@ import { orderNumber } from '../../features/orders/number';
 import { isLegacyPublicId, publicIdToken } from '../../features/ids/publicId.ts';
 import { isAccessToken } from '../../features/ids/token.ts';
 import { resolveAccessToken } from '../../features/orders/guestAccess.ts';
-import { clearCart } from '../../features/cart/cart';
+import { clearPurchasedCart } from '../../features/cart/cart';
+import { getReservationStatusSnapshot } from '../../features/orders/reservations';
 import { catalogPath } from '../../features/settings/home';
 import { isFullyRefunded } from '../../features/orders/refundState';
 import { shouldSendCustomerOrderEmail } from '../../features/email/orderPolicy';
@@ -20,10 +21,19 @@ const { token } = Astro.params;
 let order = null;
 if (token && isAccessToken(token)) {
   const access = await resolveAccessToken(env.DB, token);
-  order = access ? await getOrderByPublicId(env.DB, access.order_public_id) : null;
+  if (!access) return new Response('Not found', { status: 404 });
+  order = await getOrderByPublicId(env.DB, access.order_public_id);
+  if (!order) {
+    const reservation = await getReservationStatusSnapshot(env.DB, access.order_public_id);
+    if (!reservation) return new Response('Not found', { status: 404 });
+    if (access.hidden_at || ['expired', 'failed', 'released'].includes(reservation.status)) {
+      return new Response('This checkout is no longer available.', { status: 410 });
+    }
+  }
 } else if (token && isLegacyPublicId(token)) {
   order = await getOrderByPublicId(env.DB, token);
-} else if (token) {
+  if (!order) return new Response('Not found', { status: 404 });
+} else {
   return new Response('Not found', { status: 404 });
 }
 
@@ -31,11 +41,7 @@ if (token && isAccessToken(token)) {
 Astro.response.headers.set('cache-control', 'private, no-store');
 Astro.response.headers.set('referrer-policy', 'no-referrer');
 
-// The webhook creates the order asynchronously, so the customer can land here
-// before it exists. If found, it's confirmed — clear the cart and show it.
-// clearCart (not a raw delete) so the script-readable count cookie goes with it
-// and the header badge can't survive the purchase.
-if (order) clearCart(Astro.cookies);
+if (order && Astro.request.method === 'GET') await clearPurchasedCart(Astro.cookies, order.public_id);
 const items = order ? await listOrderItems(env.DB, order.id) : [];
 
 // Customer reference: the ord_ token portion for new orders; legacy orders keep
@@ -144,8 +150,7 @@ const shopHref = catalogPath(Astro.locals.settings?.homePage);
         <meta http-equiv="refresh" content="3" />
         <h1 class="mb-2 font-serif text-3xl tracking-tight sm:text-4xl">Confirming your order…</h1>
         <p class="text-muted">
-          Your payment went through and we're recording your order. This page
-          refreshes automatically — it usually takes just a few seconds.
+          We're waiting for payment confirmation. This page refreshes automatically.
         </p>
       </Fragment>
     )

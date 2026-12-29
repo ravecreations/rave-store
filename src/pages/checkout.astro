@@ -5,7 +5,7 @@ import Layout from '../layouts/Layout.astro';
 import { getConfig, formatPrice } from '../config';
 import { readCheckoutForm } from '../features/http/requestBody';
 import { isOrderEmail } from '../features/email/orderPolicy';
-import { cartExceedsStock, readCart, resolveCart } from '../features/cart/cart';
+import { cartExceedsStock, markCartCheckout, readCart, resolveCart } from '../features/cart/cart';
 import { getProductByPublicId, type Product } from '../features/products/db';
 import { resolveBuyNowSelection, type ProductVariant } from '../features/products/variants';
 import { parsePublicId } from '../features/ids/publicId';
@@ -340,6 +340,7 @@ if (isPost) {
                     email: addr.email,
                   },
                 });
+                if (!productPublicId) await markCartCheckout(Astro.cookies, publicId, Astro.url.protocol === 'https:');
                 return Astro.redirect(result.url, 303);
               }
               const minted = await mintLightningOrder(env.DB, await getLightningBackend(), {
@@ -358,6 +359,7 @@ if (isPost) {
                 reservationId: publicId,
               });
               if (!minted.payUrl) throw new Error('Lightning backend did not return a payment URL.');
+              if (!productPublicId) await markCartCheckout(Astro.cookies, publicId, Astro.url.protocol === 'https:');
               return Astro.redirect(minted.payUrl, 303);
             } catch {
               // The Lightning node (e.g. LNbits) can be briefly unreachable. Free

@@ -20,7 +20,8 @@ if (Astro.request.method === 'POST') {
   const form = await readAuthForm(Astro.request).catch(() => undefined);
   if (form === undefined) return new Response('Invalid sign-in form.', { status: 400 });
   if (form === null) return new Response('Sign-in form is too large.', { status: 413 });
-  const submitted = form.get('token');
+  const [submitted, duplicateToken] = form.getAll('token');
+  if (duplicateToken !== undefined) return new Response('Invalid sign-in form.', { status: 400 });
   const email = await redeemLoginToken(typeof submitted === 'string' ? submitted : null);
   if (!email) return Astro.redirect('/account/login?error=expired', 303);
 

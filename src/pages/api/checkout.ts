@@ -20,7 +20,7 @@ import {
 } from "../../features/orders/guestAccess.ts";
 import { lineUnitPriceCents } from "../../features/cart/key";
 import { productImageUrl } from "../../features/products/image";
-import { cartExceedsStock, readCart, resolveCart } from "../../features/cart/cart";
+import { cartExceedsStock, markCartCheckout, readCart, resolveCart } from "../../features/cart/cart";
 import {
   getPaymentProvider,
   enabledMethods,
@@ -437,6 +437,7 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
     return unavailable();
   }
 
+  if (!productPublicId) await markCartCheckout(cookies, publicId, url.protocol === "https:");
   return Response.redirect(checkoutUrl, 303);
 };
 

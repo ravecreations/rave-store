@@ -1,9 +1,57 @@
 import { describe, it, expect } from "vitest";
 import type { AstroCookies } from "astro";
-import { cartCount, cartExceedsStock, readCart } from "./cart";
+import { cartCount, cartExceedsStock, clearPurchasedCart, markCartCheckout, readCart, writeCart } from "./cart";
 
 const P = "prod_k7m2qx8vn6";
 const V = "var_n9fx2km7qc";
+
+function cookieJar() {
+  const values = new Map<string, string>();
+  const cookies = {
+    get: (name: string) => ({ value: values.get(name) }),
+    has: (name: string) => values.has(name),
+    set: (name: string, value: string) => values.set(name, value),
+    delete: (name: string) => values.delete(name),
+  } as unknown as AstroCookies;
+  return { cookies, values };
+}
+
+it("preserves existing cookies when a cart exceeds the encoded size budget", () => {
+  const { cookies, values } = cookieJar();
+  expect(writeCart(cookies, { [P]: 1 }, true)).toBe(true);
+  const before = new Map(values);
+  const oversized = Object.fromEntries(
+    Array.from({ length: 150 }, (_, i) => [`prod_${i.toString(16).padStart(10, "0")}`, 1]),
+  );
+  expect(writeCart(cookies, oversized, true)).toBe(false);
+  expect(values).toEqual(before);
+});
+
+it("clears the matching cart once and preserves carts when old receipts are opened", async () => {
+  const { cookies, values } = cookieJar();
+  writeCart(cookies, { [P]: 1 }, true);
+  await markCartCheckout(cookies, "ord_0000000001", true);
+  await clearPurchasedCart(cookies, "ord_0000000000");
+  expect(values.get("cart_n")).toBe("1");
+  await clearPurchasedCart(cookies, "ord_0000000001");
+  expect(values.size).toBe(0);
+  writeCart(cookies, { [P]: 2 }, true);
+  await clearPurchasedCart(cookies, "ord_0000000001");
+  expect(values.get("cart_n")).toBe("2");
+});
+
+it("preserves a cart edited while its checkout response was in flight", async () => {
+  const { cookies, values } = cookieJar();
+  writeCart(cookies, { [P]: 1 }, true);
+  await markCartCheckout(cookies, "ord_0000000001", true);
+  const marker = values.get("cart_checkout")!;
+  writeCart(cookies, { [P]: 2 }, true);
+  expect(values.has("cart_checkout")).toBe(false);
+  values.set("cart_checkout", marker);
+  await clearPurchasedCart(cookies, "ord_0000000001");
+  expect(values.get("cart_n")).toBe("2");
+  expect(values.has("cart_checkout")).toBe(false);
+});
 
 /** Minimal AstroCookies stand-in serving one raw `cart` cookie value. */
 const cookiesWith = (value: unknown): AstroCookies =>

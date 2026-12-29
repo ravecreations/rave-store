@@ -659,6 +659,17 @@ checkout="$(curl --max-time 30 --fail --silent --show-error \
   --data '{"items":[{"slug":"sample-tee","quantity":1}],"method":"demo","ship_country":null,"ship_to":{"email":"integration@example.com","name":"Integration Test","line1":"1 Test St","city":"Testville","postal":"12345","country":"US"}}' \
   "http://127.0.0.1:$test_port/api/checkout")"
 status_path="$(node -e 'const b=JSON.parse(process.argv[1]); if (!b.order_status_url) process.exit(1); process.stdout.write(new URL(b.order_status_url).pathname)' "$checkout")"
+pending_order_html="$(curl --max-time 30 --fail --silent --show-error "http://127.0.0.1:$test_port${status_path%/status}")"
+if [[ "$pending_order_html" != *'http-equiv="refresh"'* ]]; then
+  echo "D1 integration failed: a pending checkout did not refresh its confirmation page" >&2
+  exit 1
+fi
+unknown_order_status="$(curl --max-time 30 --silent --show-error --output /dev/null --write-out '%{http_code}' \
+  "http://127.0.0.1:$test_port/order/otk_xK3mQ9vRt2LwZa8pYc4dNQ")"
+if [[ "$unknown_order_status" != "404" ]]; then
+  echo "D1 integration failed: a missing guest link returned HTTP $unknown_order_status" >&2
+  exit 1
+fi
 confirming="$(curl --max-time 30 --fail --silent --show-error -H 'Accept:' "http://127.0.0.1:$test_port$status_path")"
 confirming_item_id="$(node -e '
   const b=JSON.parse(process.argv[1]);
@@ -838,6 +849,13 @@ if [[ "$reservation_status" != "settled" ]]; then
 fi
 
 status_headers="$state_dir/status-headers.txt"
+receipt_headers="$state_dir/receipt-headers.txt"
+curl --max-time 30 --fail --silent --show-error --cookie "$cookie_jar" \
+  --dump-header "$receipt_headers" --output /dev/null "http://127.0.0.1:$test_port${status_path%/status}"
+if grep -qi '^set-cookie: cart\(_n\)\?=' "$receipt_headers"; then
+  echo "D1 integration failed: opening an unrelated receipt touched the current cart" >&2
+  exit 1
+fi
 demo_status="$(curl --max-time 30 --fail --silent --show-error "http://127.0.0.1:$test_port$status_path")"
 node -e '
   const b=JSON.parse(process.argv[1]);

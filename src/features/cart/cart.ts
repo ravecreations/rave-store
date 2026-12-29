@@ -10,6 +10,9 @@ import {
 import { parseCartKey, lineUnitPriceCents } from "./key";
 
 const COOKIE = "cart";
+const CHECKOUT_COOKIE = "cart_checkout";
+// Leave room for the cookie name and attributes inside browsers' 4 KB limits.
+const CART_VALUE_MAX_BYTES = 4000;
 /** Script-readable item count (see writeCart). Mirrors COOKIE's lifetime. */
 export const COUNT_COOKIE = "cart_n";
 const MAX_QTY = 99;
@@ -61,10 +64,13 @@ function sanitize(obj: unknown): Cart {
   return out;
 }
 
-export function writeCart(cookies: AstroCookies, cart: Cart, secure: boolean): void {
+export function writeCart(cookies: AstroCookies, cart: Cart, secure: boolean): boolean {
+  const value = JSON.stringify({ v: CART_VERSION, items: cart });
+  if (encodeURIComponent(value).length > CART_VALUE_MAX_BYTES) return false;
+  if (cookies.has(CHECKOUT_COOKIE)) cookies.delete(CHECKOUT_COOKIE, { path: "/" });
   cookies.set(
     COOKIE,
-    { v: CART_VERSION, items: cart },
+    value,
     {
       path: "/",
       httpOnly: true,
@@ -84,9 +90,34 @@ export function writeCart(cookies: AstroCookies, cart: Cart, secure: boolean): v
     secure,
     maxAge: 60 * 60 * 24 * 30,
   });
+  return true;
 }
 
-export function clearCart(cookies: AstroCookies): void {
+async function cartCheckoutMarker(cookies: AstroCookies, publicId: string): Promise<string | null> {
+  const value = cookies.get(COOKIE)?.value;
+  if (!value) return null;
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return `${publicId}:${btoa(String.fromCharCode(...new Uint8Array(digest)))}`;
+}
+
+/** Associate the exact cart submitted with its latest successful checkout handoff. */
+export async function markCartCheckout(cookies: AstroCookies, publicId: string, secure: boolean): Promise<void> {
+  const marker = await cartCheckoutMarker(cookies, publicId);
+  if (!marker) return;
+  cookies.set(CHECKOUT_COOKIE, marker, {
+    path: "/",
+    httpOnly: true,
+    sameSite: "lax",
+    secure,
+    maxAge: 30 * 24 * 60 * 60,
+  });
+}
+
+export async function clearPurchasedCart(cookies: AstroCookies, publicId: string | null): Promise<void> {
+  const marker = cookies.get(CHECKOUT_COOKIE)?.value;
+  if (!publicId || !marker?.startsWith(`${publicId}:`)) return;
+  cookies.delete(CHECKOUT_COOKIE, { path: "/" });
+  if (marker !== await cartCheckoutMarker(cookies, publicId)) return;
   cookies.delete(COOKIE, { path: "/" });
   cookies.delete(COUNT_COOKIE, { path: "/" });
 }

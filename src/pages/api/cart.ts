@@ -1,6 +1,6 @@
 import type { APIRoute } from "astro";
 import { env } from "cloudflare:workers";
-import { readCart, writeCart, CART_QTY_MAX } from "../../features/cart/cart";
+import { readCart, resolveCart, writeCart, CART_QTY_MAX } from "../../features/cart/cart";
 import { cartKey } from "../../features/cart/key";
 import { getProductByPublicId } from "../../features/products/db";
 import { resolveBuyNowSelection } from "../../features/products/variants";
@@ -26,6 +26,19 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
     return partial ? new Response(null, { status: 204 }) : redirect("/", 303);
   }
   const done = () => (partial ? new Response(null, { status: 204 }) : redirect("/cart", 303));
+  const secure = url.protocol === "https:";
+  const save = async () => {
+    if (writeCart(cookies, cart, secure)) return done();
+    // Unavailable lines are invisible in the cart. Reclaim their space before
+    // asking the shopper to remove items they can actually see.
+    const { lines } = await resolveCart(env.DB, cart);
+    const available = Object.fromEntries(lines.map(({ key, qty }) => [key, qty]));
+    if (writeCart(cookies, available, secure)) return done();
+    return redirect(
+      `/cart?error=${encodeURIComponent("Your cart is full. Remove an item before adding more.")}`,
+      303,
+    );
+  };
 
   // ── update / remove: operate on the exact line key ──────────────────────────
   if (action === "update" || action === "remove") {
@@ -43,8 +56,7 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
         else cart[key] = Math.min(qty, CART_QTY_MAX);
       }
     }
-    writeCart(cookies, cart, url.protocol === "https:");
-    return done();
+    return save();
   }
 
   // ── add: product + (required) variant + (optional) extras ───────────────────
@@ -70,6 +82,5 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
   );
   cart[key] = Math.min((cart[key] ?? 0) + 1, CART_QTY_MAX);
 
-  writeCart(cookies, cart, url.protocol === "https:");
-  return done();
+  return save();
 };

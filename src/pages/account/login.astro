@@ -37,9 +37,12 @@ if (Astro.request.method === 'POST') {
   const form = await readAuthForm(Astro.request).catch(() => undefined);
   if (form === undefined) return new Response('Invalid sign-in form.', { status: 400 });
   if (form === null) return new Response('Sign-in form is too large.', { status: 413 });
-  const email = String(form.get('email') ?? '');
+  const [email, duplicateEmail] = form.getAll('email');
+  const [token, duplicateToken] = form.getAll(TURNSTILE_FIELD);
+  if (duplicateEmail !== undefined || duplicateToken !== undefined) {
+    return new Response('Invalid sign-in form.', { status: 400 });
+  }
   // Bot challenge (if enabled in Settings → Bot protection): verify with the vault secret.
-  const token = form.get(TURNSTILE_FIELD);
   const tsOk = await verifyConfiguredTurnstile(
     settings.turnstileEnabled,
     typeof token === 'string' ? token : null,
@@ -48,7 +51,7 @@ if (Astro.request.method === 'POST') {
   );
   if (!tsOk) {
     error = 'Verification failed — please try again.';
-  } else if (!isValidEmail(email)) {
+  } else if (typeof email !== 'string' || !isValidEmail(email)) {
     error = 'Enter a valid email address.';
   } else {
     await requestLogin(email, Astro.url.origin);

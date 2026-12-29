@@ -56,6 +56,9 @@ describe("isForbiddenFormOrigin", () => {
   });
 
   it.each([
+    "/account/login",
+    "/account/verify",
+    "/account/verify/",
     "/account/logout",
     "/account/logout/",
     "/admin/logout",

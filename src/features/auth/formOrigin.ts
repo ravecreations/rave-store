@@ -12,6 +12,8 @@ function isAccountMutation(pathname: string): boolean {
     pathname === "/admin/login" ||
     pathname === "/admin/setup" ||
     pathname === "/admin/logout" ||
+    pathname === "/account/login" ||
+    pathname === "/account/verify" ||
     pathname === "/account/logout"
   );
 }
