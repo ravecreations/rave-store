@@ -1,8 +1,8 @@
 ---
-import type { CatalogPageModel } from '../../features/storefront/models';
-import ProductCard from './ProductCard.astro';
-import CatalogSort from '../../features/storefront/controls/CatalogSort.astro';
-import CatalogPagination from '../../features/storefront/controls/CatalogPagination.astro';
+import type { CatalogPageModel } from "../../features/storefront/models";
+import ProductCard from "./ProductCard.astro";
+import CatalogSort from "../../features/storefront/controls/CatalogSort.astro";
+import CatalogPagination from "../../features/storefront/controls/CatalogPagination.astro";
 
 /**
  * Studio — a hung wall, not a grid.
@@ -30,43 +30,37 @@ const { model } = Astro.props;
   </h1>
 </header>
 
-{
-  model.categories.length > 0 && (
-    <nav
-      aria-label="Categories"
-      class="flex flex-wrap gap-x-8 gap-y-3 pb-7 text-[10px] font-medium uppercase tracking-[0.2em] text-[color:var(--studio-muted)]"
-    >
-      {model.categories.map((category) => (
-        <a href={category.href} class="hover:text-[color:var(--studio-bone)]">
-          {category.text}
-        </a>
-      ))}
-    </nav>
-  )
-}
+{model.categories.length > 0 && (
+  <nav
+    aria-label="Categories"
+    class="flex flex-wrap gap-x-8 gap-y-3 pb-7 text-[10px] font-medium uppercase tracking-[0.2em] text-[color:var(--studio-muted)]"
+  >
+    {model.categories.map((category) => (
+      <a href={category.href} class="hover:text-[color:var(--studio-bone)]">
+        {category.text}
+      </a>
+    ))}
+  </nav>
+)}
 
 <CatalogSort
   model={model.sort}
   class="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-line pb-8 text-[10px] font-medium uppercase tracking-[0.2em] text-[color:var(--studio-muted)]"
 />
 
-{
-  model.products.length === 0 && (
-    <p role="status" class="py-24 text-center font-serif text-3xl text-[color:var(--studio-muted)]">
-      Nothing on the wall yet.
-    </p>
-  )
-}
+{model.products.length === 0 && (
+  <p role="status" class="py-24 text-center font-serif text-3xl text-[color:var(--studio-muted)]">
+    Nothing on the wall yet.
+  </p>
+)}
 
-{
-  model.products.length > 0 && (
-    <ul class="studio-wall grid grid-cols-1 gap-x-10 gap-y-16 py-16 md:grid-cols-12">
-      {model.products.map((card, i) => (
-        <ProductCard card={card} index={i} />
-      ))}
-    </ul>
-  )
-}
+{model.products.length > 0 && (
+  <ul class="studio-wall grid grid-cols-1 gap-x-10 gap-y-16 py-16 md:grid-cols-12">
+    {model.products.map((card, i) => (
+      <ProductCard card={card} index={i} />
+    ))}
+  </ul>
+)}
 
 <CatalogPagination
   model={model.pagination}

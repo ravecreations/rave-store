@@ -47,6 +47,7 @@
 }
 
 @import "./base.css";
+@import "./admin-base.css";
 
 /* Entry marker — see the note in global.css. */
 :root {

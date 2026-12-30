@@ -67,7 +67,9 @@ describe("getBtcRate", () => {
 
   it("uses the new source when the rate URL changes within the TTL", async () => {
     const response = (amount: string) => Response.json({ data: { amount } });
-    const fetchMock = vi.fn().mockResolvedValueOnce(response("90000"))
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(response("90000"))
       .mockResolvedValueOnce(response("100000"));
     vi.stubGlobal("fetch", fetchMock);
 

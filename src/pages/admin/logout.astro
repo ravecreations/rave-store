@@ -1,16 +1,16 @@
 ---
 export const prerender = false;
-import { ADMIN_SESSION_COOKIE } from '../../features/auth/admin';
+import { ADMIN_SESSION_COOKIE } from "../../features/auth/admin";
 
-if (Astro.request.method !== 'POST') {
-  return Astro.redirect('/admin', 303);
+if (Astro.request.method !== "POST") {
+  return Astro.redirect("/admin", 303);
 }
 
 Astro.cookies.delete(ADMIN_SESSION_COOKIE, {
   httpOnly: true,
-  secure: Astro.url.protocol === 'https:',
-  sameSite: 'lax',
-  path: '/',
+  secure: Astro.url.protocol === "https:",
+  sameSite: "lax",
+  path: "/",
 });
-return Astro.redirect('/admin/login', 303);
+return Astro.redirect("/admin/login", 303);
 ---

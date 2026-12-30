@@ -1,22 +1,19 @@
 ---
-import { env } from 'cloudflare:workers';
-import AdminLayout from '../../../../layouts/AdminLayout.astro';
-import MediaPicker from '../../../../features/media/MediaPicker.astro';
-import { getPageByPublicId } from '../../../../features/pages/db';
-import {
-  PAGE_LAYOUT_OPTIONS,
-  normalizePageLayout,
-} from '../../../../features/pages/layouts';
-import { parsePublicId } from '../../../../features/ids/publicId';
+import { env } from "cloudflare:workers";
+import AdminLayout from "../../../../layouts/AdminLayout.astro";
+import MediaPicker from "../../../../features/media/MediaPicker.astro";
+import { getPageByPublicId } from "../../../../features/pages/db";
+import { PAGE_LAYOUT_OPTIONS, normalizePageLayout } from "../../../../features/pages/layouts";
+import { parsePublicId } from "../../../../features/ids/publicId";
 
 // The route param is the page_ public ID; numeric row ids are not accepted.
-const publicId = parsePublicId(Astro.params.id, 'page');
+const publicId = parsePublicId(Astro.params.id, "page");
 const page = publicId ? await getPageByPublicId(env.DB, publicId) : null;
-if (!page) return new Response('Not found', { status: 404 });
+if (!page) return new Response("Not found", { status: 404 });
 
-const error = Astro.url.searchParams.get('error');
-const warning = Astro.url.searchParams.get('warning');
-const saved = Astro.url.searchParams.has('saved');
+const error = Astro.url.searchParams.get("error");
+const warning = Astro.url.searchParams.get("warning");
+const saved = Astro.url.searchParams.has("saved");
 const currentLayout = normalizePageLayout(page.layout);
 
 // Shown only while the body is empty. Doubles as the Markdown cheat sheet for a
@@ -43,56 +40,50 @@ Write your page in Markdown. Blank lines separate paragraphs.
 // Toolbar buttons are declarative: each carries the syntax to wrap or insert,
 // so the script stays one generic selection handler rather than nine.
 const tools = [
-  { action: 'prefix', value: '## ', label: 'H2', title: 'Heading' },
-  { action: 'wrap', value: '**', label: 'B', title: 'Bold' },
-  { action: 'wrap', value: '_', label: 'I', title: 'Italic' },
-  { action: 'link', value: '', label: 'Link', title: 'Link' },
-  { action: 'prefix', value: '- ', label: 'List', title: 'Bulleted list' },
-  { action: 'prefix', value: '1. ', label: '1.', title: 'Numbered list' },
-  { action: 'prefix', value: '> ', label: 'Quote', title: 'Blockquote' },
-  { action: 'wrap', value: '`', label: 'Code', title: 'Inline code' },
+  { action: "prefix", value: "## ", label: "H2", title: "Heading" },
+  { action: "wrap", value: "**", label: "B", title: "Bold" },
+  { action: "wrap", value: "_", label: "I", title: "Italic" },
+  { action: "link", value: "", label: "Link", title: "Link" },
+  { action: "prefix", value: "- ", label: "List", title: "Bulleted list" },
+  { action: "prefix", value: "1. ", label: "1.", title: "Numbered list" },
+  { action: "prefix", value: "> ", label: "Quote", title: "Blockquote" },
+  { action: "wrap", value: "`", label: "Code", title: "Inline code" },
 ];
 ---
 
 <AdminLayout title={`Edit ${page.title}`} active="pages">
-  <a href="/admin/pages" class="text-sm text-gray-500 hover:text-brand">&larr; Back to pages</a>
+  <a href="/admin/pages" class="text-sm text-gray-500 hover:text-brand">
+    &larr; Back to pages
+  </a>
   <div class="mt-4 mb-6 flex flex-wrap items-center justify-between gap-4">
     <h1 class="font-serif text-3xl tracking-tight">Edit page</h1>
-    {
-      page.published !== 0 && (
-        <a
-          href={`/pages/${page.slug}`}
-          target="_blank"
-          rel="noopener"
-          class="text-sm text-accent hover:underline"
-        >
-          View on store ↗
-        </a>
-      )
-    }
+    {page.published !== 0 && (
+      <a
+        href={`/pages/${page.slug}`}
+        target="_blank"
+        rel="noopener"
+        class="text-sm text-accent hover:underline"
+      >
+        View on store ↗
+      </a>
+    )}
   </div>
 
-  {
-    error && (
-      <p class="mb-6 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-        {error}
-      </p>
-    )
-  }
-  {
-    warning && (
-      <p class="mb-6 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-        {warning}
-      </p>
-    )
-  }
-  {
-    saved && !warning && (
-      <p class="mb-6 rounded-md border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
-        Saved.
-      </p>
-    )
-  }
+  {error && (
+    <p class="mb-6 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+      {error}
+    </p>
+  )}
+  {warning && (
+    <p class="mb-6 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+      {warning}
+    </p>
+  )}
+  {saved && !warning && (
+    <p class="mb-6 rounded-md border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
+      Saved.
+    </p>
+  )}
 
   <form method="POST" action={`/api/admin/pages/${page.public_id}`} data-page-form>
     <div class="flex flex-wrap gap-4">
@@ -168,19 +159,17 @@ const tools = [
             data-toolbar
             class="flex min-h-11 flex-wrap items-center gap-1 border-b border-line px-2 py-1"
           >
-            {
-              tools.map((tool) => (
-                <button
-                  type="button"
-                  data-tool={tool.action}
-                  data-value={tool.value}
-                  title={tool.title}
-                  class="rounded px-2 py-1 text-xs text-gray-600 hover:bg-gray-100 hover:text-brand"
-                >
-                  {tool.label}
-                </button>
-              ))
-            }
+            {tools.map((tool) => (
+              <button
+                type="button"
+                data-tool={tool.action}
+                data-value={tool.value}
+                title={tool.title}
+                class="rounded px-2 py-1 text-xs text-gray-600 hover:bg-gray-100 hover:text-brand"
+              >
+                {tool.label}
+              </button>
+            ))}
             {/* Compact trigger so the toolbar stays one row. At the default
                 size it is 34px against the 24px tool buttons, which wrapped the
                 toolbar onto a second line and pushed the editor 46px below the
@@ -206,18 +195,17 @@ const tools = [
             spellcheck="true"
             placeholder={PLACEHOLDER}
             class="block w-full flex-1 resize-none overflow-hidden border-0 px-4 py-3 font-mono text-sm leading-relaxed focus:outline-none"
-            >{page.body_markdown}</textarea
-          >
+            >{page.body_markdown}</textarea>
         </div>
 
         {/* hidden attribute, not a class: visibility is entirely the script's
             job now, so there is no responsive utility to fight with. Starts
             hidden so a no-JS editor shows the textarea alone. */}
         <div data-pane="preview" hidden class="min-w-0 border-t border-line lg:border-t-0">
-          <div
-            class="flex h-11 items-center justify-between border-b border-line px-4 text-xs uppercase tracking-widest text-gray-400"
-          >
-            <span>Preview <span class="normal-case tracking-normal">· click to find the source</span></span>
+          <div class="flex h-11 items-center justify-between border-b border-line px-4 text-xs uppercase tracking-widest text-gray-400">
+            <span>
+              Preview <span class="normal-case tracking-normal">· click to find the source</span>
+            </span>
             {/* Reserved space, so the row doesn't reflow each time it renders. */}
             <span data-preview-status class="text-gray-300"></span>
           </div>
@@ -238,17 +226,15 @@ const tools = [
         data-layout-select
         class="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-sm normal-case tracking-normal text-gray-900 focus:border-brand focus:outline-none"
       >
-        {
-          PAGE_LAYOUT_OPTIONS.map((option) => (
-            <option
-              value={option.key}
-              data-hint={option.hint}
-              selected={option.key === currentLayout}
-            >
-              {option.label}
-            </option>
-          ))
-        }
+        {PAGE_LAYOUT_OPTIONS.map((option) => (
+          <option
+            value={option.key}
+            data-hint={option.hint}
+            selected={option.key === currentLayout}
+          >
+            {option.label}
+          </option>
+        ))}
       </select>
       <span data-layout-hint class="mt-1 block normal-case tracking-normal text-gray-400">
         {PAGE_LAYOUT_OPTIONS.find((o) => o.key === currentLayout)?.hint}
@@ -267,46 +253,49 @@ const tools = [
         Save
       </button>
       <span class="text-xs text-gray-400">
-        Published pages appear in the footer and sitemap. Storefront caching means a change
-        can take up to a minute to appear.
+        Published pages appear in the footer and sitemap. Storefront caching means a change can take
+        up to a minute to appear.
       </span>
     </div>
   </form>
 </AdminLayout>
 
 <script>
-  const form = document.querySelector<HTMLFormElement>('[data-page-form]');
-  const editor = form?.querySelector<HTMLTextAreaElement>('[data-editor]');
-  const preview = form?.querySelector<HTMLElement>('[data-preview]');
+  const form = document.querySelector<HTMLFormElement>("[data-page-form]");
+  const editor = form?.querySelector<HTMLTextAreaElement>("[data-editor]");
+  const preview = form?.querySelector<HTMLElement>("[data-preview]");
   if (form && editor && preview) {
     /** Replace the selection, then restore a sensible cursor/selection. */
     const replaceSelection = (text: string, selectFrom: number, selectTo: number) => {
       const { selectionStart: start, selectionEnd: end } = editor;
-      editor.setRangeText(text, start, end, 'preserve');
+      editor.setRangeText(text, start, end, "preserve");
       editor.focus();
       editor.setSelectionRange(start + selectFrom, start + selectTo);
-      editor.dispatchEvent(new Event('input', { bubbles: true }));
+      editor.dispatchEvent(new Event("input", { bubbles: true }));
     };
 
     const selected = () => editor.value.slice(editor.selectionStart, editor.selectionEnd);
 
-    form.querySelector('[data-toolbar]')?.addEventListener('click', (event) => {
-      const button = (event.target as HTMLElement).closest<HTMLElement>('[data-tool]');
+    form.querySelector("[data-toolbar]")?.addEventListener("click", (event) => {
+      const button = (event.target as HTMLElement).closest<HTMLElement>("[data-tool]");
       if (!button) return;
       const kind = button.dataset.tool;
-      const value = button.dataset.value ?? '';
+      const value = button.dataset.value ?? "";
       const text = selected();
 
-      if (kind === 'wrap') {
+      if (kind === "wrap") {
         // Wrapping keeps the selection so the same click can be undone by
         // pressing the button again mentally — and typing replaces the text.
         replaceSelection(`${value}${text}${value}`, value.length, value.length + text.length);
-      } else if (kind === 'prefix') {
+      } else if (kind === "prefix") {
         // Line-oriented: apply to every selected line, not just the first.
-        const body = (text || '').split('\n').map((line) => `${value}${line}`).join('\n');
+        const body = (text || "")
+          .split("\n")
+          .map((line) => `${value}${line}`)
+          .join("\n");
         replaceSelection(body, 0, body.length);
-      } else if (kind === 'link') {
-        const label = text || 'link text';
+      } else if (kind === "link") {
+        const label = text || "link text";
         const md = `[${label}](https://)`;
         // Put the caret in the URL, which is the part that still needs typing.
         replaceSelection(md, md.length - 1, md.length - 1);
@@ -316,13 +305,13 @@ const tools = [
     // Media picker → insert an image at the cursor. Alt text is prompted for
     // rather than left empty: an unlabelled image is an accessibility failure,
     // and the filename is rarely a good description.
-    document.addEventListener('media:selected', (event) => {
+    document.addEventListener("media:selected", (event) => {
       const detail = (event as CustomEvent).detail as { imageKey: string; url: string };
-      const raw = window.prompt('Describe this image for screen readers:', '') ?? '';
+      const raw = window.prompt("Describe this image for screen readers:", "") ?? "";
       // Escape \ [ and ]. A lone ] closes the alt span early; a lone [ opens a
       // link, so "Photo of [blue shirt" turns the rest into a link instead of
       // an image. The backslash has to be escaped too or it eats the next char.
-      const alt = raw.replace(/([\\[\]])/g, '\\$1');
+      const alt = raw.replace(/([\\[\]])/g, "\\$1");
       // Root-relative, never detail.url: with IMAGE_BASE_URL set that is an
       // absolute CDN address, which would be baked into the stored body. The
       // renderer applies the origin at render time and extractMediaKeys matches
@@ -331,15 +320,15 @@ const tools = [
       replaceSelection(md, 2, 2 + alt.length);
     });
 
-    const status = form.querySelector<HTMLElement>('[data-preview-status]');
+    const status = form.querySelector<HTMLElement>("[data-preview-status]");
     const previewPane = form.querySelector<HTMLElement>('[data-pane="preview"]');
     const writePane = form.querySelector<HTMLElement>('[data-pane="write"]');
     // Cast rather than parameterise: the Workers `Element` type in scope here
     // doesn't satisfy querySelector's generic constraint for HTMLSelectElement.
-    const layoutSelect = form.querySelector('[data-layout-select]') as HTMLSelectElement | null;
-    const panes = form.querySelector<HTMLElement>('[data-panes]');
-    const modeBar = form.querySelector<HTMLElement>('[data-modes]');
-    const MODE_KEY = 'minshop:page-editor-mode';
+    const layoutSelect = form.querySelector("[data-layout-select]") as HTMLSelectElement | null;
+    const panes = form.querySelector<HTMLElement>("[data-panes]");
+    const modeBar = form.querySelector<HTMLElement>("[data-modes]");
+    const MODE_KEY = "minshop:page-editor-mode";
 
     let inFlight: AbortController | null = null;
     let lastRendered: string | null = null;
@@ -354,7 +343,7 @@ const tools = [
       // Every input the preview depends on belongs in this key. Leave one out
       // and a change to it looks identical to "nothing changed", so the render
       // is skipped.
-      const key = `${layoutSelect?.value ?? ''} ${markdown}`;
+      const key = `${layoutSelect?.value ?? ""} ${markdown}`;
       if (key === lastRendered) return; // nothing changed since the last render
 
       // Supersede any request still in flight: with fast typing the responses
@@ -362,16 +351,16 @@ const tools = [
       inFlight?.abort();
       const controller = new AbortController();
       inFlight = controller;
-      if (status) status.textContent = 'Rendering…';
+      if (status) status.textContent = "Rendering…";
 
       const body = new FormData();
-      body.append('body_markdown', markdown);
+      body.append("body_markdown", markdown);
       // Send the chosen layout so the preview uses the same measure and title
       // alignment the storefront will.
-      if (layoutSelect) body.append('layout', layoutSelect.value);
+      if (layoutSelect) body.append("layout", layoutSelect.value);
       try {
-        const res = await fetch('/api/admin/pages/preview', {
-          method: 'POST',
+        const res = await fetch("/api/admin/pages/preview", {
+          method: "POST",
           body,
           signal: controller.signal,
         });
@@ -380,11 +369,11 @@ const tools = [
         // HTML disabled, so this is the storefront's own escaped output.
         preview.innerHTML = await res.text();
         lastRendered = key;
-        if (status) status.textContent = '';
+        if (status) status.textContent = "";
       } catch (err) {
         if (controller.signal.aborted) return; // superseded, not a failure
-        if (status) status.textContent = '';
-        preview.textContent = err instanceof Error ? err.message : 'Preview failed.';
+        if (status) status.textContent = "";
+        preview.textContent = err instanceof Error ? err.message : "Preview failed.";
       } finally {
         if (inFlight === controller) inFlight = null;
       }
@@ -411,7 +400,7 @@ const tools = [
     const autosize = () => {
       // A hidden textarea reports scrollHeight 0; skip so it isn't collapsed.
       if (!editor.offsetParent) return;
-      editor.style.minHeight = '0px';
+      editor.style.minHeight = "0px";
       editor.style.minHeight = `${Math.max(editor.scrollHeight, minRowsHeight())}px`;
     };
 
@@ -421,17 +410,17 @@ const tools = [
       timer = window.setTimeout(render, 350);
     };
 
-    editor.addEventListener('input', () => {
+    editor.addEventListener("input", () => {
       autosize();
       scheduleRender();
     });
-    layoutSelect?.addEventListener('change', scheduleRender);
+    layoutSelect?.addEventListener("change", scheduleRender);
     // Wrapping changes with the pane width, so the height has to be recomputed.
-    window.addEventListener('resize', autosize);
+    window.addEventListener("resize", autosize);
 
     /** Character offset where a 1-based source line starts. */
     const offsetOfLine = (line: number) => {
-      const lines = editor.value.split('\n');
+      const lines = editor.value.split("\n");
       let offset = 0;
       for (let i = 0; i < Math.min(line - 1, lines.length); i++) offset += lines[i].length + 1;
       return offset;
@@ -448,28 +437,42 @@ const tools = [
      */
     const caretTopWithin = (offset: number): number => {
       const cs = getComputedStyle(editor);
-      const mirror = document.createElement('div');
+      const mirror = document.createElement("div");
       for (const prop of [
-        'fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'letterSpacing',
-        'lineHeight', 'textTransform', 'wordSpacing', 'textIndent', 'tabSize',
-        'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft',
-        'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth',
-        'boxSizing',
+        "fontFamily",
+        "fontSize",
+        "fontWeight",
+        "fontStyle",
+        "letterSpacing",
+        "lineHeight",
+        "textTransform",
+        "wordSpacing",
+        "textIndent",
+        "tabSize",
+        "paddingTop",
+        "paddingRight",
+        "paddingBottom",
+        "paddingLeft",
+        "borderTopWidth",
+        "borderRightWidth",
+        "borderBottomWidth",
+        "borderLeftWidth",
+        "boxSizing",
       ] as const) {
         mirror.style[prop] = cs[prop];
       }
-      mirror.style.position = 'absolute';
-      mirror.style.visibility = 'hidden';
-      mirror.style.left = '-9999px';
-      mirror.style.top = '0';
-      mirror.style.height = 'auto';
-      mirror.style.whiteSpace = 'pre-wrap';
-      mirror.style.overflowWrap = 'break-word';
+      mirror.style.position = "absolute";
+      mirror.style.visibility = "hidden";
+      mirror.style.left = "-9999px";
+      mirror.style.top = "0";
+      mirror.style.height = "auto";
+      mirror.style.whiteSpace = "pre-wrap";
+      mirror.style.overflowWrap = "break-word";
       mirror.style.width = `${editor.getBoundingClientRect().width}px`;
 
-      const marker = document.createElement('span');
+      const marker = document.createElement("span");
       // A non-empty marker so it has a box even at the very end of the text.
-      marker.textContent = editor.value.slice(offset, offset + 1) || '.';
+      marker.textContent = editor.value.slice(offset, offset + 1) || ".";
       // appendChild, not append: the Workers types in scope here resolve
       // `append` to a non-DOM signature.
       mirror.appendChild(document.createTextNode(editor.value.slice(0, offset)));
@@ -496,7 +499,7 @@ const tools = [
       if (caretTop > viewTop + lineHeight * 2 && caretTop < viewBottom - lineHeight * 3) return;
       window.scrollTo({
         top: Math.max(0, caretTop - window.innerHeight / 3),
-        behavior: 'smooth',
+        behavior: "smooth",
       });
     };
 
@@ -508,9 +511,9 @@ const tools = [
      */
     const WORD_CHAR = /[\p{L}\p{N}_'’-]/u;
     const wordAround = (text: string, offset: number): [number, number] => {
-      const onWord = WORD_CHAR.test(text[offset] ?? '');
+      const onWord = WORD_CHAR.test(text[offset] ?? "");
       // Clicking immediately after a word still selects that word.
-      const anchor = onWord ? offset : WORD_CHAR.test(text[offset - 1] ?? '') ? offset - 1 : -1;
+      const anchor = onWord ? offset : WORD_CHAR.test(text[offset - 1] ?? "") ? offset - 1 : -1;
       if (anchor < 0) return [offset, offset];
       let start = anchor;
       let end = anchor;
@@ -527,7 +530,10 @@ const tools = [
       // declaration marks caretRangeFromPoint deprecated, and it is still the
       // only one WebKit implements, so intersecting would flag every use.
       const doc = document as unknown as {
-        caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null;
+        caretPositionFromPoint?: (
+          x: number,
+          y: number,
+        ) => { offsetNode: Node; offset: number } | null;
         caretRangeFromPoint?: (x: number, y: number) => Range | null;
       };
       let node: Node | null = null;
@@ -585,9 +591,9 @@ const tools = [
     // Click anywhere in the preview to land on the source that produced it.
     // Blocks carry their source line range; an image selects its whole
     // ![alt](src) span so it can be edited or replaced wholesale.
-    preview.addEventListener('click', (event) => {
+    preview.addEventListener("click", (event) => {
       const target = event.target as HTMLElement;
-      const block = target.closest<HTMLElement>('[data-source-line]');
+      const block = target.closest<HTMLElement>("[data-source-line]");
       if (!block) return;
       const line = Number(block.dataset.sourceLine);
       if (!Number.isFinite(line)) return;
@@ -595,7 +601,7 @@ const tools = [
       // Measure the click BEFORE anything can change the layout: switching mode
       // hides this pane, and once it is out of the layout there is no caret
       // position to read from those coordinates.
-      const blockText = block.textContent ?? '';
+      const blockText = block.textContent ?? "";
       const renderedOffset = renderedOffsetAt(
         block,
         (event as MouseEvent).clientX,
@@ -606,11 +612,11 @@ const tools = [
       // the caret. Switch to the source view — the click is a request to go and
       // edit this, and making the user switch manually would lose the spot they
       // picked. Measuring the caret's position also needs the field visible.
-      if (writePane?.hidden) setMode('write');
+      if (writePane?.hidden) setMode("write");
 
       const lineStart = offsetOfLine(line);
 
-      if (target.tagName === 'IMG') {
+      if (target.tagName === "IMG") {
         // Inline tokens have no source map, so find the image syntax at or after
         // the block's first line. Images are inserted on their own line, so this
         // is exact for anything the editor wrote.
@@ -625,16 +631,12 @@ const tools = [
       const endLine = Number(block.dataset.sourceEnd);
       const blockEnd = Number.isFinite(endLine)
         ? offsetOfLine(endLine)
-        : (editor.value.indexOf('\n', lineStart) + 1 || editor.value.length);
+        : editor.value.indexOf("\n", lineStart) + 1 || editor.value.length;
 
       if (renderedOffset !== null) {
         const caret =
           lineStart +
-          mapRenderedToSource(
-            editor.value.slice(lineStart, blockEnd),
-            blockText,
-            renderedOffset,
-          );
+          mapRenderedToSource(editor.value.slice(lineStart, blockEnd), blockText, renderedOffset);
         // Select the word under the click. Highlighting it makes the landing
         // spot visible — a bare caret in a wall of monospace is easy to lose —
         // and it is immediately replaceable by typing.
@@ -644,47 +646,47 @@ const tools = [
       }
 
       // No caret API — select the line so the click still does something useful.
-      const lineEnd = editor.value.indexOf('\n', lineStart);
+      const lineEnd = editor.value.indexOf("\n", lineStart);
       selectRange(lineStart, lineEnd === -1 ? editor.value.length : lineEnd);
     });
 
     // Markdown / Split / Preview. The control only exists with JavaScript, so
     // it is revealed here rather than rendered visible and then broken.
-    const modeButtons = form.querySelectorAll<HTMLButtonElement>('[data-mode]');
+    const modeButtons = form.querySelectorAll<HTMLButtonElement>("[data-mode]");
     const setMode = (mode: string) => {
       modeButtons.forEach((button) => {
         const active = button.dataset.mode === mode;
-        button.setAttribute('aria-pressed', String(active));
-        button.classList.toggle('bg-gray-100', active);
-        button.classList.toggle('text-gray-700', active);
-        button.classList.toggle('text-gray-500', !active);
+        button.setAttribute("aria-pressed", String(active));
+        button.classList.toggle("bg-gray-100", active);
+        button.classList.toggle("text-gray-700", active);
+        button.classList.toggle("text-gray-500", !active);
       });
-      if (writePane) writePane.hidden = mode === 'preview';
-      if (previewPane) previewPane.hidden = mode === 'write';
+      if (writePane) writePane.hidden = mode === "preview";
+      if (previewPane) previewPane.hidden = mode === "write";
       // Two columns only in split, and only where two measures fit.
-      panes?.classList.toggle('lg:grid', mode === 'split');
-      panes?.classList.toggle('lg:grid-cols-2', mode === 'split');
+      panes?.classList.toggle("lg:grid", mode === "split");
+      panes?.classList.toggle("lg:grid-cols-2", mode === "split");
       try {
         localStorage.setItem(MODE_KEY, mode);
       } catch {
         // Private browsing or storage disabled — the mode just won't persist.
       }
       // The pane may have been hidden while edits happened, so catch it up.
-      if (mode !== 'write') render();
+      if (mode !== "write") render();
       // The field measures as 0 while hidden, so size it once it is on screen
       // and after the column width has changed.
       autosize();
     };
 
     modeButtons.forEach((button) =>
-      button.addEventListener('click', () => setMode(button.dataset.mode!)),
+      button.addEventListener("click", () => setMode(button.dataset.mode!)),
     );
     if (modeBar) modeBar.hidden = false;
 
-    let initial = 'split';
+    let initial = "split";
     try {
       const stored = localStorage.getItem(MODE_KEY);
-      if (stored === 'write' || stored === 'split' || stored === 'preview') initial = stored;
+      if (stored === "write" || stored === "split" || stored === "preview") initial = stored;
     } catch {
       // Ignore and use the default.
     }
@@ -693,8 +695,8 @@ const tools = [
     // Keep the hint in step with the dropdown. Hints are read from the rendered
     // options' data attributes, so this needs no per-preset code either.
     // (layoutSelect is declared above, next to the preview renderer.)
-    const layoutHint = form.querySelector<HTMLElement>('[data-layout-hint]');
-    layoutSelect?.addEventListener('change', () => {
+    const layoutHint = form.querySelector<HTMLElement>("[data-layout-hint]");
+    layoutSelect?.addEventListener("change", () => {
       const hint = layoutSelect.selectedOptions[0]?.dataset.hint;
       if (layoutHint && hint) layoutHint.textContent = hint;
     });

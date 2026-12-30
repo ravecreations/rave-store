@@ -1,6 +1,6 @@
 ---
-import type { ProductCardModel } from '../../features/storefront/models';
-import StoreImage from '../../features/storefront/controls/StoreImage.astro';
+import type { ProductCardModel } from "../../features/storefront/models";
+import StoreImage from "../../features/storefront/controls/StoreImage.astro";
 
 /**
  * STORE-OWNED. Edit freely — this file belongs to your store, and upstream will
@@ -22,30 +22,29 @@ interface Props {
   index?: number;
   /** Heading level for the card title, so cards nested under a section heading
    *  keep the document outline correct. */
-  headingLevel?: 'h2' | 'h3';
+  headingLevel?: "h2" | "h3";
 }
 
-const { card, index = 0, headingLevel = 'h2' } = Astro.props;
+const { card, index = 0, headingLevel = "h2" } = Astro.props;
 const Heading = headingLevel;
 ---
 
-<li class="reveal group" style={`animation-delay:${Math.min(index, 8) * 60}ms`}>
+<li
+  class={index === 0 ? "group" : "reveal group"}
+  style={index === 0 ? undefined : `animation-delay:${Math.min(index, 8) * 60}ms`}
+>
   <a href={card.href} class="block">
-    <div
-      class="rave-panel relative overflow-hidden !rounded-2xl group-hover:border-brand"
-    >
+    <div class="rave-panel relative overflow-hidden !rounded-2xl group-hover:border-brand">
       <StoreImage
         image={card.image}
         fade
-        class={`aspect-square w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]${card.inStock ? '' : ' opacity-60'}`}
+        class={`aspect-square w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]${card.inStock ? "" : " opacity-60"}`}
       />
-      {
-        !card.inStock && (
-          <span class="absolute left-3 top-3 rounded-full bg-surface/90 px-2.5 py-0.5 text-xs uppercase tracking-widest text-muted ring-1 ring-line">
-            Sold out
-          </span>
-        )
-      }
+      {!card.inStock && (
+        <span class="absolute left-3 top-3 rounded-full bg-surface/90 px-2.5 py-0.5 text-xs uppercase tracking-widest text-muted ring-1 ring-line">
+          Sold out
+        </span>
+      )}
     </div>
     <Heading class="mt-4 font-serif text-base font-semibold tracking-tight">{card.name}</Heading>
     <p class="mt-1 text-sm font-semibold tabular-nums text-neon-yellow">{card.formattedPrice}</p>

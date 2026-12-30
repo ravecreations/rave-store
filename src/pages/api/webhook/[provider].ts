@@ -31,7 +31,11 @@ export const POST: APIRoute = async ({ request, params }) => {
   if (payload === null) return new Response("Webhook body is too large", { status: 413 });
   const origin = new URL(request.url).origin;
 
-  const result = await verifyPaymentWebhook(() => getPaymentProvider(method), payload, request.headers);
+  const result = await verifyPaymentWebhook(
+    () => getPaymentProvider(method),
+    payload,
+    request.headers,
+  );
   if (result instanceof Response) return result;
 
   await recordPaidWebhookOrder(result, origin, method, settings);

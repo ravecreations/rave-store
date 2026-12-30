@@ -92,137 +92,17 @@
   }
 }
 
-/* Admin mobile nav (pure-CSS checkbox disclosure). Flip the chevron when the
-   toggle is checked, and fade/slide the list in. The list-reveal is scoped to
-   small screens — at sm+ the list is always shown (sm:block) as the sidebar, so
-   it never fires there. Reuses the page-load `reveal` keyframe. */
-[data-admin-nav-toggle]:checked ~ [data-admin-nav-summary] [data-admin-nav-chevron] {
-  transform: rotate(180deg);
-}
-@media (max-width: 639px) and (prefers-reduced-motion: no-preference) {
-  [data-admin-nav-toggle]:checked ~ [data-admin-nav-list] {
-    animation: reveal 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
-}
-
-/* ── Responsive admin tables ──────────────────────────────────────────────
-   A real <table> at sm+; on mobile each row collapses into a stacked card of
-   label/value pairs, so wide admin tables never need horizontal scrolling.
-   Each <td> supplies its column label via data-label; the first cell is the
-   card title (full width, no label). An actions cell opts out with data-label="".
-   Pair with `sm:min-w-[…]` on the <table> so the block cards aren't forced wide. */
-@media (max-width: 639px) {
-  .admin-table,
-  .admin-table tbody,
-  .admin-table tr,
-  .admin-table td {
-    display: block;
-  }
-  .admin-table thead {
-    display: none;
-  }
-  .admin-table tr {
-    margin-bottom: 0.75rem;
-    border: 1px solid var(--color-line);
-    border-radius: var(--radius-md);
-    background: rgb(255 255 255 / 0.5);
-    padding: 0.25rem 0.875rem;
-  }
-  .admin-table td {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    padding-block: 0.5rem;
-    padding-inline: 0;
-    text-align: right;
-    overflow-wrap: anywhere;
-  }
-  .admin-table td > * {
-    min-width: 0; /* let long values (emails, names) shrink + wrap instead of overflow */
-  }
-  .admin-table td + td {
-    border-top: 1px solid var(--color-line);
-  }
-  .admin-table td::before {
-    content: attr(data-label);
-    flex: none;
-    color: #9ca3af; /* gray-400, matches the table-header labels */
-    font-size: 0.625rem;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    text-align: left;
-  }
-  /* First cell = card title: full-width, left-aligned, no label. */
-  .admin-table td:first-child {
-    justify-content: flex-start;
-    padding-top: 0.625rem;
-    text-align: left;
-  }
-  .admin-table td:first-child::before,
-  .admin-table td[data-label=""]::before {
-    display: none;
-  }
-  /* Actions (and other opt-out) cells render as a normal full-width block so an
-     inner flex toolbar keeps its own alignment. */
-  .admin-table td[data-label=""] {
-    display: block;
-    border-top: 1px solid var(--color-line);
-    padding-top: 0.625rem;
-  }
-  /* Full-width empty-state row stays centered. */
-  .admin-table td[colspan] {
-    display: block;
-    text-align: center;
-    border-top: 0;
-  }
-  .admin-table td[colspan]::before {
-    display: none;
-  }
-}
-
-/* Admin → Navigation → "Add an item".
-   Every target type's picker is rendered up front and revealed by the type
-   <select>, so choosing a type is instant instead of a page reload. Pure CSS via
-   :has() + option:checked, which tracks the live selection — no JS, so the form
-   still works with scripting off.
-   The hidden pickers still SUBMIT (display:none does not stop that), which is why
-   each carries its own field name and the endpoint reads only the one matching
-   target_type. Note `required` must NOT be used on these: a hidden required
-   control blocks submission with an unfocusable-control error. */
-[data-target-picker],
-[data-target-search] {
-  display: none;
-}
-[data-add-item]:has(select[name="target_type"] option[value="page"]:checked)
-  :is([data-target-picker="page"], [data-target-search]),
-[data-add-item]:has(select[name="target_type"] option[value="product"]:checked)
-  :is([data-target-picker="product"], [data-target-search]),
-[data-add-item]:has(select[name="target_type"] option[value="category"]:checked)
-  :is([data-target-picker="category"], [data-target-search]) {
-  display: flex;
-}
-
-/* Dragged row in the Navigation menus — same treatment as the product gallery,
-   so the two reorderable lists in admin behave and look alike. */
-[data-menu-list] > li.dragging {
-  opacity: 0.4;
-}
-
 /* Storefront mobile nav disclosure. <details> rather than a checkbox+label so the
    control carries the disclosure role and expanded state natively — no JS needed
    for navigation to work, and no aria-expanded to fake. Only the default marker
    needs removing; Safari still needs the -webkit pseudo-element. */
-[data-nav-disclosure] > summary,
-.admin-rename > summary {
+[data-nav-disclosure] > summary {
   list-style: none;
 }
-[data-nav-disclosure] > summary::-webkit-details-marker,
-.admin-rename > summary::-webkit-details-marker {
+[data-nav-disclosure] > summary::-webkit-details-marker {
   display: none;
 }
-[data-nav-disclosure] > summary::marker,
-.admin-rename > summary::marker {
+[data-nav-disclosure] > summary::marker {
   content: "";
 }
 
@@ -233,32 +113,6 @@
 }
 .no-scrollbar::-webkit-scrollbar {
   display: none; /* Chrome / Safari */
-}
-
-/* Admin image gallery. Per-row borders (so nothing trails during a drag), and
-   :first-child / :last-child drive the primary badge + ↑/↓/make-primary
-   visibility — which auto-updates when rows reorder, no JS state to maintain. */
-[data-gallery] > li {
-  border-bottom: 1px solid var(--color-line);
-}
-[data-gallery] > li:last-child {
-  border-bottom: 0;
-}
-[data-gallery] > li.dragging {
-  opacity: 0.4;
-  border-color: transparent;
-}
-/* The Primary badge only shows on the first row. */
-[data-gallery] > li:not(:first-child) [data-primary-badge] {
-  display: none;
-}
-/* Hidden controls keep their slot (visibility, not display) so the ↑/↓ stack
-   stays aligned and the right-hand action column stays the same width on every
-   row — which keeps every alt-text field the same size. */
-[data-gallery] > li:first-child [data-up],
-[data-gallery] > li:last-child [data-down],
-[data-gallery] > li:first-child [data-make-primary] {
-  visibility: hidden;
 }
 
 /* Merchant-authored Markdown pages (features/pages). Scoped to .markdown-content

@@ -1,6 +1,6 @@
 ---
-import type { ProductCardModel } from '../../features/storefront/models';
-import StoreImage from '../../features/storefront/controls/StoreImage.astro';
+import type { ProductCardModel } from "../../features/storefront/models";
+import StoreImage from "../../features/storefront/controls/StoreImage.astro";
 
 /**
  * Studio — a plate on a wall.
@@ -16,10 +16,10 @@ import StoreImage from '../../features/storefront/controls/StoreImage.astro';
 interface Props {
   card: ProductCardModel;
   index?: number;
-  headingLevel?: 'h2' | 'h3';
+  headingLevel?: "h2" | "h3";
 }
 
-const { card, index = 0, headingLevel = 'h2' } = Astro.props;
+const { card, index = 0, headingLevel = "h2" } = Astro.props;
 const Heading = headingLevel;
 ---
 
@@ -29,15 +29,13 @@ const Heading = headingLevel;
       <StoreImage
         image={card.image}
         fade
-        class={`w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]${card.inStock ? '' : ' opacity-45'}`}
+        class={`w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]${card.inStock ? "" : " opacity-45"}`}
       />
-      {
-        !card.inStock && (
-          <span class="absolute left-0 top-5 bg-[color:var(--studio-bone)] px-3 py-1.5 text-[9px] font-semibold uppercase tracking-[0.22em] text-[color:var(--color-paper)]">
-            Sold out
-          </span>
-        )
-      }
+      {!card.inStock && (
+        <span class="absolute left-0 top-5 bg-[color:var(--studio-bone)] px-3 py-1.5 text-[9px] font-semibold uppercase tracking-[0.22em] text-[color:var(--color-paper)]">
+          Sold out
+        </span>
+      )}
     </div>
 
     <div class="mt-5 flex items-baseline gap-4">

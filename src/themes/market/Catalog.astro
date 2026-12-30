@@ -1,8 +1,8 @@
 ---
-import type { CatalogPageModel } from '../../features/storefront/models';
-import ProductCard from './ProductCard.astro';
-import CatalogSort from '../../features/storefront/controls/CatalogSort.astro';
-import CatalogPagination from '../../features/storefront/controls/CatalogPagination.astro';
+import type { CatalogPageModel } from "../../features/storefront/models";
+import ProductCard from "./ProductCard.astro";
+import CatalogSort from "../../features/storefront/controls/CatalogSort.astro";
+import CatalogPagination from "../../features/storefront/controls/CatalogPagination.astro";
 
 /**
  * Market — the catalogue as a working surface.
@@ -22,13 +22,15 @@ interface Props {
 
 const { model } = Astro.props;
 const chip =
-  'border border-line bg-paper px-2.5 py-1 text-[11px] font-semibold text-[color:var(--market-muted)] hover:border-gray-900 hover:text-gray-900';
+  "border border-line bg-paper px-2.5 py-1 text-[11px] font-semibold text-[color:var(--market-muted)] hover:border-gray-900 hover:text-gray-900";
 ---
 
-<div
-  class="-mx-4 flex flex-wrap items-center gap-2 border-y border-line bg-[color:var(--market-surface)] px-4 py-2"
->
-  {model.categories.map((category) => <a href={category.href} class={chip}>{category.text}</a>)}
+<div class="-mx-4 flex flex-wrap items-center gap-2 border-y border-line bg-[color:var(--market-surface)] px-4 py-2">
+  {model.categories.map((category) => (
+    <a href={category.href} class={chip}>
+      {category.text}
+    </a>
+  ))}
   <CatalogSort
     model={model.sort}
     class="ml-auto flex items-center gap-3 text-[11px] font-semibold uppercase tracking-wide text-[color:var(--market-muted)]"
@@ -39,7 +41,8 @@ const chip =
   <h1 class="text-[22px] font-extrabold tracking-tight">{model.heading}</h1>
   <p class="font-serif text-xs text-[color:var(--market-muted)]">
     {model.products.length} shown
-    {model.pagination.totalPages > 1 && ` · page ${model.pagination.page}/${model.pagination.totalPages}`}
+    {model.pagination.totalPages > 1 &&
+      ` · page ${model.pagination.page}/${model.pagination.totalPages}`}
   </p>
 </div>
 
@@ -53,15 +56,13 @@ const chip =
   )
 }
 
-{
-  model.products.length > 0 && (
-    <ul class="-mx-4 grid grid-cols-2 gap-px border-y border-line bg-line sm:grid-cols-3 lg:grid-cols-5">
-      {model.products.map((card, i) => (
-        <ProductCard card={card} index={i} />
-      ))}
-    </ul>
-  )
-}
+{model.products.length > 0 && (
+  <ul class="-mx-4 grid grid-cols-2 gap-px border-y border-line bg-line sm:grid-cols-3 lg:grid-cols-5">
+    {model.products.map((card, i) => (
+      <ProductCard card={card} index={i} />
+    ))}
+  </ul>
+)}
 
 <CatalogPagination
   model={model.pagination}

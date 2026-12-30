@@ -1,25 +1,25 @@
 ---
-import { getConfig } from '../config';
-import { paymentsInDemoMode } from '../features/payments';
-import { shippingFor } from '../features/shipping/effective';
-import { env } from 'cloudflare:workers';
-import { countUnresolvedInventoryExceptions } from '../features/orders/db';
+import { getConfig } from "../config";
+import { paymentsInDemoMode } from "../features/payments";
+import { shippingFor } from "../features/shipping/effective";
+import { env } from "cloudflare:workers";
+import { countUnresolvedInventoryExceptions } from "../features/orders/db";
 // Admin's OWN stylesheet — never global.css, which carries the active
 // storefront set's tokens and base-layer rules. A dark set would otherwise
 // restyle every authenticated Admin page (see src/styles/admin.css).
-import '../styles/admin.css';
+import "../styles/admin.css";
 
 type Section =
-  | 'dashboard'
-  | 'products'
-  | 'orders'
-  | 'customers'
-  | 'categories'
-  | 'media'
-  | 'pages'
-  | 'navigation'
-  | 'shipping'
-  | 'settings';
+  | "dashboard"
+  | "products"
+  | "orders"
+  | "customers"
+  | "categories"
+  | "media"
+  | "pages"
+  | "navigation"
+  | "shipping"
+  | "settings";
 
 interface Props {
   title?: string;
@@ -31,9 +31,9 @@ const config = getConfig();
 const storeName = Astro.locals.settings?.storeName ?? config.storeName;
 // Nudge to finish first-run setup — except while on the wizard itself.
 const showSetupNudge =
-  !Astro.locals.settings?.setupComplete && Astro.url.pathname !== '/admin/setup';
+  !Astro.locals.settings?.setupComplete && Astro.url.pathname !== "/admin/setup";
 // Only the standalone password flow creates a session that this shop can clear.
-const showLogout = Astro.locals.adminAuthenticated === true && Astro.cookies.has('admin_session');
+const showLogout = Astro.locals.adminAuthenticated === true && Astro.cookies.has("admin_session");
 const pageTitle = title ? `${title} — ${storeName} admin` : `${storeName} admin`;
 // Configuration that fails closed blocks checkout for physical orders, and the only
 // other signal is a Worker log nobody is watching. Surface it on EVERY admin page,
@@ -44,19 +44,19 @@ const shippingIssue = shippingFor(Astro.locals.settings).issue;
 const inventoryExceptionCount = await countUnresolvedInventoryExceptions(env.DB);
 
 const nav: { key: Section; label: string; href: string }[] = [
-  { key: 'dashboard', label: 'Dashboard', href: '/admin' },
-  { key: 'products', label: 'Products', href: '/admin/products' },
-  { key: 'orders', label: 'Orders', href: '/admin/orders' },
-  { key: 'customers', label: 'Customers', href: '/admin/customers' },
-  { key: 'categories', label: 'Categories', href: '/admin/categories' },
-  { key: 'pages', label: 'Pages', href: '/admin/pages' },
-  { key: 'navigation', label: 'Navigation', href: '/admin/navigation' },
-  { key: 'shipping', label: 'Shipping', href: '/admin/shipping' },
-  { key: 'media', label: 'Media', href: '/admin/media' },
-  { key: 'settings', label: 'Settings', href: '/admin/settings' },
+  { key: "dashboard", label: "Dashboard", href: "/admin" },
+  { key: "products", label: "Products", href: "/admin/products" },
+  { key: "orders", label: "Orders", href: "/admin/orders" },
+  { key: "customers", label: "Customers", href: "/admin/customers" },
+  { key: "categories", label: "Categories", href: "/admin/categories" },
+  { key: "pages", label: "Pages", href: "/admin/pages" },
+  { key: "navigation", label: "Navigation", href: "/admin/navigation" },
+  { key: "shipping", label: "Shipping", href: "/admin/shipping" },
+  { key: "media", label: "Media", href: "/admin/media" },
+  { key: "settings", label: "Settings", href: "/admin/settings" },
 ];
 // Label of the section we're on — shown in the collapsed mobile disclosure.
-const currentLabel = nav.find((n) => n.key === active)?.label ?? 'Menu';
+const currentLabel = nav.find((n) => n.key === active)?.label ?? "Menu";
 ---
 
 <!doctype html>
@@ -64,14 +64,15 @@ const currentLabel = nav.find((n) => n.key === active)?.label ?? 'Menu';
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>{pageTitle}</title>
   </head>
   <body class="min-h-screen bg-paper text-ink antialiased">
     <div class="mx-auto flex max-w-6xl flex-col gap-8 px-6 py-8 sm:flex-row sm:gap-10">
       <aside class="w-full shrink-0 sm:w-52 sm:border-r sm:border-line sm:pr-6">
-        <a href="/" class="mb-4 block font-serif text-xl tracking-tight sm:mb-8">{storeName}</a>
+        <a href="/" class="mb-4 block font-serif text-xl tracking-tight sm:mb-8">
+          {storeName}
+        </a>
 
         {/* Pure-CSS disclosure (a hidden checkbox toggle). On mobile the list is
             collapsed by default and the labelled summary card expands it — no JS,
@@ -94,7 +95,9 @@ const currentLabel = nav.find((n) => n.key === active)?.label ?? 'Menu';
         >
           <span class="flex flex-col gap-0.5">
             <span class="text-[0.625rem] uppercase tracking-[0.25em] text-gray-400">Admin</span>
-            <span class="font-serif text-lg leading-none tracking-tight text-gray-900">{currentLabel}</span>
+            <span class="font-serif text-lg leading-none tracking-tight text-gray-900">
+              {currentLabel}
+            </span>
           </span>
           <svg
             data-admin-nav-chevron
@@ -113,89 +116,89 @@ const currentLabel = nav.find((n) => n.key === active)?.label ?? 'Menu';
           data-admin-nav-list
           class="mt-2 hidden overflow-hidden rounded-md border border-line bg-white/60 text-xs uppercase tracking-widest peer-checked:block sm:mt-0 sm:block sm:space-y-0.5 sm:rounded-none sm:border-0 sm:bg-transparent"
         >
-          {
-            nav.map((n) => (
-              <a
-                href={n.href}
-                aria-current={active === n.key ? 'page' : undefined}
-                class={`flex items-center justify-between border-b border-l-2 border-line px-4 py-3 transition last:border-b-0 sm:block sm:border-b-0 sm:px-3 sm:py-1.5 ${
-                  active === n.key
-                    ? 'border-l-brand bg-paper font-medium text-brand sm:bg-transparent'
-                    : 'border-l-transparent text-gray-500 hover:bg-paper hover:text-brand sm:hover:bg-transparent'
-                }`}
-              >
-                <span>{n.label}</span>
-                {active === n.key && (
-                  <span aria-hidden="true" class="size-1.5 rounded-full bg-brand sm:hidden" />
-                )}
-              </a>
-            ))
-          }
+          {nav.map((n) => (
+            <a
+              href={n.href}
+              aria-current={active === n.key ? "page" : undefined}
+              class={`flex items-center justify-between border-b border-l-2 border-line px-4 py-3 transition last:border-b-0 sm:block sm:border-b-0 sm:px-3 sm:py-1.5 ${
+                active === n.key
+                  ? "border-l-brand bg-paper font-medium text-brand sm:bg-transparent"
+                  : "border-l-transparent text-gray-500 hover:bg-paper hover:text-brand sm:hover:bg-transparent"
+              }`}
+            >
+              <span>{n.label}</span>
+              {active === n.key && (
+                <span aria-hidden="true" class="size-1.5 rounded-full bg-brand sm:hidden" />
+              )}
+            </a>
+          ))}
         </nav>
 
         <div class="mt-4 flex gap-4 text-xs uppercase tracking-widest text-gray-400 sm:mt-8 sm:flex-col sm:gap-2">
-          <a href="/" class="hover:text-brand">&larr; View store</a>
+          <a href="/" class="hover:text-brand">
+            &larr; View store
+          </a>
           {showLogout && (
             <form method="POST" action="/admin/logout">
-              <button type="submit" class="hover:text-brand">Log out</button>
+              <button type="submit" class="hover:text-brand">
+                Log out
+              </button>
             </form>
           )}
         </div>
       </aside>
 
       <main class="min-w-0 flex-1">
-        {
-          showSetupNudge && (
-            <a
-              href="/admin/setup"
-              class="mb-6 flex items-center justify-between gap-3 rounded-md border border-brand/30 bg-brand/5 px-4 py-3 text-sm text-gray-700 transition hover:border-brand"
-            >
-              <span>
-                <strong class="font-semibold">Finish setting up your store</strong> — store name,
-                payment status, and more.
-              </span>
-              <span aria-hidden="true" class="text-brand">&rarr;</span>
-            </a>
-          )
-        }
-        {
-          Astro.locals.settings && paymentsInDemoMode(Astro.locals.settings) && (
-            <div class="mb-6 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-              <strong class="font-semibold">No real payment method configured.</strong> Only{' '}
-              <strong>Demo checkout</strong> can take orders right now — they're recorded and tagged{' '}
-              <code class="rounded bg-amber-100 px-1 text-xs">demo</code>. Shoppers see setup links
-              for Card &amp; Lightning until you add a key. Demo stays available alongside real rails.
-            </div>
-          )
-        }
-        {
-          shippingIssue && (
-            <a
-              href="/admin/shipping"
-              class="mb-6 flex items-center justify-between gap-3 rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800 transition hover:border-red-500"
-            >
-              <span>
-                <strong class="font-semibold">Shipping checkout is blocked by invalid configuration:</strong>{' '}
-                {shippingIssue.reason}
-              </span>
-              <span aria-hidden="true">&rarr;</span>
-            </a>
-          )
-        }
-        {
-          inventoryExceptionCount > 0 && (
-            <a
-              href="/admin/orders#inventory-exceptions"
-              class="mb-6 flex items-center justify-between gap-3 rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800 transition hover:border-red-500"
-            >
-              <span>
-                <strong class="font-semibold">Inventory needs attention.</strong>{' '}
-                {inventoryExceptionCount} paid order line{inventoryExceptionCount === 1 ? '' : 's'} arrived after its stock hold ended and could not be fully deducted. Open the affected orders and reconcile stock.
-              </span>
-              <span aria-hidden="true">&rarr;</span>
-            </a>
-          )
-        }
+        {showSetupNudge && (
+          <a
+            href="/admin/setup"
+            class="mb-6 flex items-center justify-between gap-3 rounded-md border border-brand/30 bg-brand/5 px-4 py-3 text-sm text-gray-700 transition hover:border-brand"
+          >
+            <span>
+              <strong class="font-semibold">Finish setting up your store</strong> — store name,
+              payment status, and more.
+            </span>
+            <span aria-hidden="true" class="text-brand">
+              &rarr;
+            </span>
+          </a>
+        )}
+        {Astro.locals.settings && paymentsInDemoMode(Astro.locals.settings) && (
+          <div class="mb-6 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+            <strong class="font-semibold">No real payment method configured.</strong> Only{" "}
+            <strong>Demo checkout</strong> can take orders right now — they're recorded and tagged{" "}
+            <code class="rounded bg-amber-100 px-1 text-xs">demo</code>. Shoppers see setup links
+            for Card &amp; Lightning until you add a key. Demo stays available alongside real rails.
+          </div>
+        )}
+        {shippingIssue && (
+          <a
+            href="/admin/shipping"
+            class="mb-6 flex items-center justify-between gap-3 rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800 transition hover:border-red-500"
+          >
+            <span>
+              <strong class="font-semibold">
+                Shipping checkout is blocked by invalid configuration:
+              </strong>{" "}
+              {shippingIssue.reason}
+            </span>
+            <span aria-hidden="true">&rarr;</span>
+          </a>
+        )}
+        {inventoryExceptionCount > 0 && (
+          <a
+            href="/admin/orders#inventory-exceptions"
+            class="mb-6 flex items-center justify-between gap-3 rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800 transition hover:border-red-500"
+          >
+            <span>
+              <strong class="font-semibold">Inventory needs attention.</strong>{" "}
+              {inventoryExceptionCount} paid order line{inventoryExceptionCount === 1 ? "" : "s"}{" "}
+              arrived after its stock hold ended and could not be fully deducted. Open the affected
+              orders and reconcile stock.
+            </span>
+            <span aria-hidden="true">&rarr;</span>
+          </a>
+        )}
         <slot />
       </main>
     </div>

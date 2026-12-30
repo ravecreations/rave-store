@@ -68,17 +68,13 @@ export function writeCart(cookies: AstroCookies, cart: Cart, secure: boolean): b
   const value = JSON.stringify({ v: CART_VERSION, items: cart });
   if (encodeURIComponent(value).length > CART_VALUE_MAX_BYTES) return false;
   if (cookies.has(CHECKOUT_COOKIE)) cookies.delete(CHECKOUT_COOKIE, { path: "/" });
-  cookies.set(
-    COOKIE,
-    value,
-    {
-      path: "/",
-      httpOnly: true,
-      sameSite: "lax",
-      secure,
-      maxAge: 60 * 60 * 24 * 30,
-    },
-  );
+  cookies.set(COOKIE, value, {
+    path: "/",
+    httpOnly: true,
+    sameSite: "lax",
+    secure,
+    maxAge: 60 * 60 * 24 * 30,
+  });
   // Companion cookie holding ONLY the item count, readable by script so the
   // header badge renders with no request (the cart itself stays httpOnly, so a
   // reader learns "3 items" and nothing else). Written and cleared with the cart,
@@ -101,7 +97,11 @@ async function cartCheckoutMarker(cookies: AstroCookies, publicId: string): Prom
 }
 
 /** Associate the exact cart submitted with its latest successful checkout handoff. */
-export async function markCartCheckout(cookies: AstroCookies, publicId: string, secure: boolean): Promise<void> {
+export async function markCartCheckout(
+  cookies: AstroCookies,
+  publicId: string,
+  secure: boolean,
+): Promise<void> {
   const marker = await cartCheckoutMarker(cookies, publicId);
   if (!marker) return;
   cookies.set(CHECKOUT_COOKIE, marker, {
@@ -113,11 +113,14 @@ export async function markCartCheckout(cookies: AstroCookies, publicId: string, 
   });
 }
 
-export async function clearPurchasedCart(cookies: AstroCookies, publicId: string | null): Promise<void> {
+export async function clearPurchasedCart(
+  cookies: AstroCookies,
+  publicId: string | null,
+): Promise<void> {
   const marker = cookies.get(CHECKOUT_COOKIE)?.value;
   if (!publicId || !marker?.startsWith(`${publicId}:`)) return;
   cookies.delete(CHECKOUT_COOKIE, { path: "/" });
-  if (marker !== await cartCheckoutMarker(cookies, publicId)) return;
+  if (marker !== (await cartCheckoutMarker(cookies, publicId))) return;
   cookies.delete(COOKIE, { path: "/" });
   cookies.delete(COUNT_COOKIE, { path: "/" });
 }
@@ -127,12 +130,14 @@ export function cartCount(cart: Cart): number {
 }
 
 /** Extras create separate cart lines but draw from the same inventory. */
-export function cartExceedsStock(lines: ReadonlyArray<{
-  product: { id: number };
-  variant: { id: number } | null;
-  qty: number;
-  availableStock: number;
-}>): boolean {
+export function cartExceedsStock(
+  lines: ReadonlyArray<{
+    product: { id: number };
+    variant: { id: number } | null;
+    qty: number;
+    availableStock: number;
+  }>,
+): boolean {
   const quantities = new Map<string, number>();
   return lines.some(({ product, variant, qty, availableStock }) => {
     const key = variant ? `variant:${variant.id}` : `product:${product.id}`;

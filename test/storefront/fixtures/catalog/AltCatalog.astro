@@ -1,7 +1,7 @@
 ---
-import type { CatalogPageModel } from '../../../../src/features/storefront/models';
-import CatalogSort from '../../../../src/features/storefront/controls/CatalogSort.astro';
-import CatalogPagination from '../../../../src/features/storefront/controls/CatalogPagination.astro';
+import type { CatalogPageModel } from "../../../../src/features/storefront/models";
+import CatalogSort from "../../../../src/features/storefront/controls/CatalogSort.astro";
+import CatalogPagination from "../../../../src/features/storefront/controls/CatalogPagination.astro";
 
 /**
  * A structurally different catalog: a table instead of a grid, sort moved below
@@ -38,7 +38,7 @@ const { model } = Astro.props;
               <a href={card.href}>{card.name}</a>
             </td>
             <td>{card.formattedPrice}</td>
-            <td>{card.inStock ? 'In stock' : 'Sold out'}</td>
+            <td>{card.inStock ? "In stock" : "Sold out"}</td>
           </tr>
         ))}
       </tbody>

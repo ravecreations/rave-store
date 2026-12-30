@@ -9,11 +9,9 @@ const s = Astro.locals.settings;
 const siteKey = s?.turnstileEnabled ? (s?.turnstileSiteKey ?? undefined) : undefined;
 ---
 
-{
-  siteKey && (
-    <Fragment>
-      <div class="cf-turnstile" data-sitekey={siteKey} data-action="turnstile-spin-v1" />
-      <script is:inline async src="https://challenges.cloudflare.com/turnstile/v0/api.js" />
-    </Fragment>
-  )
-}
+{siteKey && (
+  <Fragment>
+    <div class="cf-turnstile" data-sitekey={siteKey} data-action="turnstile-spin-v1" />
+    <script is:inline async src="https://challenges.cloudflare.com/turnstile/v0/api.js" />
+  </Fragment>
+)}

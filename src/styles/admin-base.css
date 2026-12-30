@@ -1,0 +1,131 @@
+/*
+ * Structural CSS used exclusively by Admin (admin.css).
+ * Kept separate from base.css so storefront builds do not ship admin table,
+ * mobile-nav disclosure, navigation picker, or gallery rules.
+ */
+
+/* Admin mobile nav (pure-CSS checkbox disclosure). */
+[data-admin-nav-toggle]:checked ~ [data-admin-nav-summary] [data-admin-nav-chevron] {
+  transform: rotate(180deg);
+}
+@media (max-width: 639px) and (prefers-reduced-motion: no-preference) {
+  [data-admin-nav-toggle]:checked ~ [data-admin-nav-list] {
+    animation: reveal 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+/* ── Responsive admin tables ────────────────────────────────────────────── */
+@media (max-width: 639px) {
+  .admin-table,
+  .admin-table tbody,
+  .admin-table tr,
+  .admin-table td {
+    display: block;
+  }
+  .admin-table thead {
+    display: none;
+  }
+  .admin-table tr {
+    margin-bottom: 0.75rem;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+    background: rgb(255 255 255 / 0.5);
+    padding: 0.25rem 0.875rem;
+  }
+  .admin-table td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-block: 0.5rem;
+    padding-inline: 0;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+  .admin-table td > * {
+    min-width: 0;
+  }
+  .admin-table td + td {
+    border-top: 1px solid var(--color-line);
+  }
+  .admin-table td::before {
+    content: attr(data-label);
+    flex: none;
+    color: #9ca3af;
+    font-size: 0.625rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    text-align: left;
+  }
+  .admin-table td:first-child {
+    justify-content: flex-start;
+    padding-top: 0.625rem;
+    text-align: left;
+  }
+  .admin-table td:first-child::before,
+  .admin-table td[data-label=""]::before {
+    display: none;
+  }
+  .admin-table td[data-label=""] {
+    display: block;
+    border-top: 1px solid var(--color-line);
+    padding-top: 0.625rem;
+  }
+  .admin-table td[colspan] {
+    display: block;
+    text-align: center;
+    border-top: 0;
+  }
+  .admin-table td[colspan]::before {
+    display: none;
+  }
+}
+
+/* Admin → Navigation → "Add an item". */
+[data-target-picker],
+[data-target-search] {
+  display: none;
+}
+[data-add-item]:has(select[name="target_type"] option[value="page"]:checked)
+  :is([data-target-picker="page"], [data-target-search]),
+[data-add-item]:has(select[name="target_type"] option[value="product"]:checked)
+  :is([data-target-picker="product"], [data-target-search]),
+[data-add-item]:has(select[name="target_type"] option[value="category"]:checked)
+  :is([data-target-picker="category"], [data-target-search]) {
+  display: flex;
+}
+
+/* Dragged row in the Navigation menus */
+[data-menu-list] > li.dragging {
+  opacity: 0.4;
+}
+
+.admin-rename > summary {
+  list-style: none;
+}
+.admin-rename > summary::-webkit-details-marker {
+  display: none;
+}
+.admin-rename > summary::marker {
+  content: "";
+}
+
+/* Admin image gallery. */
+[data-gallery] > li {
+  border-bottom: 1px solid var(--color-line);
+}
+[data-gallery] > li:last-child {
+  border-bottom: 0;
+}
+[data-gallery] > li.dragging {
+  opacity: 0.4;
+  border-color: transparent;
+}
+[data-gallery] > li:not(:first-child) [data-primary-badge] {
+  display: none;
+}
+[data-gallery] > li:first-child [data-up],
+[data-gallery] > li:last-child [data-down],
+[data-gallery] > li:first-child [data-make-primary] {
+  visibility: hidden;
+}

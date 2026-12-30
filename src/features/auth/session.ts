@@ -13,18 +13,18 @@
  * App-password stopgap's session layer; Cloudflare Access remains the recommended
  * production auth and is unaffected.
  */
-const PREFIX = 'v1';
+const PREFIX = "v1";
 
 async function hmacHex(key: string, message: string): Promise<string> {
   const k = await crypto.subtle.importKey(
-    'raw',
+    "raw",
     new TextEncoder().encode(key),
-    { name: 'HMAC', hash: 'SHA-256' },
+    { name: "HMAC", hash: "SHA-256" },
     false,
-    ['sign'],
+    ["sign"],
   );
-  const sig = await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(message));
-  return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const sig = await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(message));
+  return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 /** Constant-time string compare — avoids leaking via timing (password + signature). */
@@ -61,14 +61,15 @@ export async function verifySession(
   nowSeconds: number,
 ): Promise<boolean> {
   if (!token) return false;
-  const parts = token.split('.');
+  const parts = token.split(".");
   if (parts.length !== 4) return false;
   const [prefix, expStr, tag, sig] = parts;
   // Cookies with invalid fields cannot be minted by signSession. Reject them
   // before asking Web Crypto to derive the credential tag or signature.
   if (prefix !== PREFIX || !/^[0-9a-f]{16}$/.test(tag) || !/^[0-9a-f]{64}$/.test(sig)) return false;
   const exp = Number(expStr);
-  if (!Number.isSafeInteger(exp) || String(exp) !== expStr || exp <= Math.floor(nowSeconds)) return false;
+  if (!Number.isSafeInteger(exp) || String(exp) !== expStr || exp <= Math.floor(nowSeconds))
+    return false;
   // Credential changed (password rotated) → tag no longer matches → reject.
   if (!constantTimeEqual(tag, await credentialTag(signingKey, credential))) return false;
   const expected = await hmacHex(signingKey, `${PREFIX}.${expStr}.${tag}`);

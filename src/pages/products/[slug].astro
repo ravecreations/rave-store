@@ -1,11 +1,11 @@
 ---
-import { env } from 'cloudflare:workers';
-import Layout from '../../layouts/Layout.astro';
-import ProductDetail from '#theme/ProductDetail.astro';
-import { loadProductDetail } from '../../features/storefront/productDetail';
-import { getConfig } from '../../config';
-import { publicOrigin } from '../../features/http/origin';
-import { addCacheTags, productCacheTags } from '../../features/cache/tags';
+import { env } from "cloudflare:workers";
+import Layout from "../../layouts/Layout.astro";
+import ProductDetail from "#theme/ProductDetail.astro";
+import { loadProductDetail } from "../../features/storefront/productDetail";
+import { getConfig } from "../../config";
+import { publicOrigin } from "../../features/http/origin";
+import { addCacheTags, productCacheTags } from "../../features/cache/tags";
 
 const loaded = await loadProductDetail(env.DB, {
   slug: Astro.params.slug,
@@ -20,8 +20,8 @@ const loaded = await loadProductDetail(env.DB, {
 
 // Status, metadata, JSON-LD, and cache tagging stay with the route: none of
 // them is a presentation decision, and all of them are easy to break silently.
-if (loaded.status === 'not_found') {
-  return new Response('Not found', { status: 404 });
+if (loaded.status === "not_found") {
+  return new Response("Not found", { status: 404 });
 }
 
 const { model, purchase, seo } = loaded;
@@ -42,13 +42,13 @@ if (loaded.backfillRelated) {
       gallery's primary image shows by default. */}
   <script>
     // @ts-nocheck -- plain-JS client script (annotations would ship to the browser)
-    const form = document.querySelector('[data-options-form]');
-    const out = document.querySelector('[data-price-display]');
-    const track = document.querySelector('[data-hero-track]');
+    const form = document.querySelector("[data-options-form]");
+    const out = document.querySelector("[data-price-display]");
+    const track = document.querySelector("[data-hero-track]");
     if (form instanceof HTMLFormElement && out instanceof HTMLElement) {
-      const currency = (out.dataset.currency || 'usd').toUpperCase();
-      const base = Number(out.dataset.base || '0');
-      const fmt = new Intl.NumberFormat('en-US', { style: 'currency', currency });
+      const currency = (out.dataset.currency || "usd").toUpperCase();
+      const base = Number(out.dataset.base || "0");
+      const fmt = new Intl.NumberFormat("en-US", { style: "currency", currency });
       const divisor = 10 ** (fmt.resolvedOptions().maximumFractionDigits ?? 2);
 
       // Scroll the gallery carousel to the variant's linked image (if any). The
@@ -65,31 +65,31 @@ if (loaded.backfillRelated) {
 
       const update = (scroll) => {
         const v = form.querySelector('input[name="variant_id"]:checked');
-        let cents = v ? Number(v.getAttribute('data-price')) : base;
+        let cents = v ? Number(v.getAttribute("data-price")) : base;
         for (const e of form.querySelectorAll('input[name="extra"]:checked')) {
-          cents += Number(e.getAttribute('data-price')) || 0;
+          cents += Number(e.getAttribute("data-price")) || 0;
         }
         out.textContent = fmt.format(cents / divisor);
-        if (scroll && v) showImage(v.getAttribute('data-image-id') || '');
+        if (scroll && v) showImage(v.getAttribute("data-image-id") || "");
       };
       // Sync price + carousel to the default-selected variant on load, and on every
       // change. Setting track.scrollLeft only moves the carousel, never the page.
-      form.addEventListener('change', () => update(true));
+      form.addEventListener("change", () => update(true));
       update(true);
     }
   </script>
 
   <script>
     // @ts-nocheck -- plain-JS client script (annotations would ship to the browser)
-    const btn = document.querySelector('[data-share]');
+    const btn = document.querySelector("[data-share]");
     if (btn instanceof HTMLElement) {
-      const canShare = typeof navigator.share === 'function';
+      const canShare = typeof navigator.share === "function";
       const canCopy = !!navigator.clipboard?.writeText;
       if (canShare || canCopy) {
-        btn.classList.remove('hidden');
-        btn.classList.add('inline-flex');
-        const label = btn.querySelector('[data-share-label]');
-        btn.addEventListener('click', async () => {
+        btn.classList.remove("hidden");
+        btn.classList.add("inline-flex");
+        const label = btn.querySelector("[data-share-label]");
+        btn.addEventListener("click", async () => {
           const url = location.href;
           const title = btn.dataset.shareTitle || document.title;
           if (canShare) {
@@ -104,7 +104,7 @@ if (loaded.backfillRelated) {
           await navigator.clipboard.writeText(url);
           if (label) {
             const prev = label.textContent;
-            label.textContent = 'Link copied';
+            label.textContent = "Link copied";
             setTimeout(() => {
               label.textContent = prev;
             }, 1500);

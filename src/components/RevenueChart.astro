@@ -1,6 +1,6 @@
 ---
-import { formatPrice } from '../config';
-import type { DailyTotal } from '../features/orders/db';
+import { formatPrice } from "../config";
+import type { DailyTotal } from "../features/orders/db";
 
 interface Props {
   data: DailyTotal[];
@@ -25,7 +25,7 @@ const md = (day: string) => day.slice(5); // MM-DD
       Revenue &middot; last {data.length} days
     </h2>
     <span class="text-xs text-faint">
-      {formatPrice(total)} &middot; {orders} {orders === 1 ? 'order' : 'orders'}
+      {formatPrice(total)} &middot; {orders} {orders === 1 ? "order" : "orders"}
     </span>
   </div>
 
@@ -36,16 +36,14 @@ const md = (day: string) => day.slice(5); // MM-DD
     role="img"
     aria-label={`Daily revenue for the last ${data.length} days`}
   >
-    {
-      data.map((d, i) => {
-        const h = (d.total_cents / max) * H;
-        return (
-          <rect x={i + 0.12} y={H - h} width={0.76} height={h} class="fill-brand">
-            <title>{`${d.day}: ${formatPrice(d.total_cents)} · ${d.orders} ${d.orders === 1 ? 'order' : 'orders'}`}</title>
-          </rect>
-        );
-      })
-    }
+    {data.map((d, i) => {
+      const h = (d.total_cents / max) * H;
+      return (
+        <rect x={i + 0.12} y={H - h} width={0.76} height={h} class="fill-brand">
+          <title>{`${d.day}: ${formatPrice(d.total_cents)} · ${d.orders} ${d.orders === 1 ? "order" : "orders"}`}</title>
+        </rect>
+      );
+    })}
   </svg>
 
   <div class="mt-2 flex justify-between text-xs tabular-nums text-faint">

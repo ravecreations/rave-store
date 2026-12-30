@@ -17,9 +17,12 @@ export function adminPasswordHash(db: D1Database): Promise<string | null> {
 /** Initialize a local shop without overwriting a credential from another setup attempt. */
 export async function initializeAdminPassword(db: D1Database, password: string): Promise<boolean> {
   const hash = await hashPassword(password);
-  const result = await db.prepare(
-    "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value WHERE settings.value = ''",
-  ).bind(HASH_KEY, hash).run();
+  const result = await db
+    .prepare(
+      "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value WHERE settings.value = ''",
+    )
+    .bind(HASH_KEY, hash)
+    .run();
   return result.meta.changes === 1;
 }
 

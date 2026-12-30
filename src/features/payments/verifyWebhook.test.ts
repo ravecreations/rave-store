@@ -25,8 +25,9 @@ describe("verifyPaymentWebhook", () => {
   it("passes the verified event through for settlement", async () => {
     const event = { type: "payment.paid" };
     const verifyWebhook = vi.fn().mockResolvedValue(event);
-    await expect(verifyPaymentWebhook(async () => ({ verifyWebhook }), "event", headers))
-      .resolves.toBe(event);
+    await expect(
+      verifyPaymentWebhook(async () => ({ verifyWebhook }), "event", headers),
+    ).resolves.toBe(event);
     expect(verifyWebhook).toHaveBeenCalledWith("event", headers);
   });
 });

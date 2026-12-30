@@ -19,14 +19,9 @@ interface Props {
 }
 
 const DEFAULT_INPUT_CLASS =
-  'w-40 border-0 border-b border-line bg-transparent px-1 py-1 text-sm transition-all focus:w-56 focus:border-brand focus:outline-none';
+  "w-40 border-0 border-b border-line bg-transparent px-1 py-1 text-sm transition-all focus:w-56 focus:border-brand focus:outline-none";
 
-const {
-  action,
-  query,
-  class: className = '',
-  inputClass = DEFAULT_INPUT_CLASS,
-} = Astro.props;
+const { action, query, class: className = "", inputClass = DEFAULT_INPUT_CLASS } = Astro.props;
 ---
 
 <form method="GET" action={action} class={className} role="search">

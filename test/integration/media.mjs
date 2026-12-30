@@ -26,12 +26,14 @@ import { resolveHomePath, homeTargetIsValid } from "../../src/features/settings/
 // test-reservations.mjs. test/integration/d1-integration.sh remains the sole
 // full-migration gate, so schema drift is caught in exactly one place.
 
-const mf = new Miniflare(convertV4MiniflareOptions({
-  modules: true,
-  script: 'export default { fetch() { return new Response("ok") } }',
-  compatibilityDate: "2026-07-20",
-  d1Databases: ["DB"],
-}));
+const mf = new Miniflare(
+  convertV4MiniflareOptions({
+    modules: true,
+    script: 'export default { fetch() { return new Response("ok") } }',
+    compatibilityDate: "2026-07-20",
+    d1Databases: ["DB"],
+  }),
+);
 
 let failures = 0;
 const check = async (name, fn) => {

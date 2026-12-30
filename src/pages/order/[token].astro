@@ -1,17 +1,17 @@
 ---
-import { env } from 'cloudflare:workers';
-import Layout from '../../layouts/Layout.astro';
-import { formatPrice, getConfig } from '../../config';
-import { getOrderByPublicId, listOrderItems } from '../../features/orders/db';
-import { orderNumber } from '../../features/orders/number';
-import { isLegacyPublicId, publicIdToken } from '../../features/ids/publicId.ts';
-import { isAccessToken } from '../../features/ids/token.ts';
-import { resolveAccessToken } from '../../features/orders/guestAccess.ts';
-import { clearPurchasedCart } from '../../features/cart/cart';
-import { getReservationStatusSnapshot } from '../../features/orders/reservations';
-import { catalogPath } from '../../features/settings/home';
-import { isFullyRefunded } from '../../features/orders/refundState';
-import { shouldSendCustomerOrderEmail } from '../../features/email/orderPolicy';
+import { env } from "cloudflare:workers";
+import Layout from "../../layouts/Layout.astro";
+import { formatPrice, getConfig } from "../../config";
+import { getOrderByPublicId, listOrderItems } from "../../features/orders/db";
+import { orderNumber } from "../../features/orders/number";
+import { isLegacyPublicId, publicIdToken } from "../../features/ids/publicId.ts";
+import { isAccessToken } from "../../features/ids/token.ts";
+import { resolveAccessToken } from "../../features/orders/guestAccess.ts";
+import { clearPurchasedCart } from "../../features/cart/cart";
+import { getReservationStatusSnapshot } from "../../features/orders/reservations";
+import { catalogPath } from "../../features/settings/home";
+import { isFullyRefunded } from "../../features/orders/refundState";
+import { shouldSendCustomerOrderEmail } from "../../features/email/orderPolicy";
 
 // Guest access: new orders are addressed ONLY by their otk_ access token
 // (resolved through the registry); legacy orders keep their pre-cutover
@@ -21,138 +21,146 @@ const { token } = Astro.params;
 let order = null;
 if (token && isAccessToken(token)) {
   const access = await resolveAccessToken(env.DB, token);
-  if (!access) return new Response('Not found', { status: 404 });
+  if (!access) return new Response("Not found", { status: 404 });
   order = await getOrderByPublicId(env.DB, access.order_public_id);
   if (!order) {
     const reservation = await getReservationStatusSnapshot(env.DB, access.order_public_id);
-    if (!reservation) return new Response('Not found', { status: 404 });
-    if (access.hidden_at || ['expired', 'failed', 'released'].includes(reservation.status)) {
-      return new Response('This checkout is no longer available.', { status: 410 });
+    if (!reservation) return new Response("Not found", { status: 404 });
+    if (access.hidden_at || ["expired", "failed", "released"].includes(reservation.status)) {
+      return new Response("This checkout is no longer available.", { status: 410 });
     }
   }
 } else if (token && isLegacyPublicId(token)) {
   order = await getOrderByPublicId(env.DB, token);
-  if (!order) return new Response('Not found', { status: 404 });
+  if (!order) return new Response("Not found", { status: 404 });
 } else {
-  return new Response('Not found', { status: 404 });
+  return new Response("Not found", { status: 404 });
 }
 
 // This page carries a capability URL: never cache it, never leak it in referrers.
-Astro.response.headers.set('cache-control', 'private, no-store');
-Astro.response.headers.set('referrer-policy', 'no-referrer');
+Astro.response.headers.set("cache-control", "private, no-store");
+Astro.response.headers.set("referrer-policy", "no-referrer");
 
-if (order && Astro.request.method === 'GET') await clearPurchasedCart(Astro.cookies, order.public_id);
+if (order && Astro.request.method === "GET")
+  await clearPurchasedCart(Astro.cookies, order.public_id);
 const items = order ? await listOrderItems(env.DB, order.id) : [];
 
 // Customer reference: the ord_ token portion for new orders; legacy orders keep
 // showing their previously communicated calculated number.
 const orderRef = order
-  ? (publicIdToken(order.public_id ?? '', 'order') ?? String(orderNumber(order.id, getConfig().orderNumber)))
+  ? (publicIdToken(order.public_id ?? "", "order") ??
+    String(orderNumber(order.id, getConfig().orderNumber)))
   : null;
 
 // Human label for the rail the order was paid on (NULL = legacy, hidden).
 const PAYMENT_LABELS: Record<string, string> = {
-  stripe: 'Card',
-  lightning: 'Lightning',
-  opennode: 'Bitcoin',
-  demo: 'Demo (no charge)',
+  stripe: "Card",
+  lightning: "Lightning",
+  opennode: "Bitcoin",
+  demo: "Demo (no charge)",
 };
-const paymentLabel = order?.payment_method ? PAYMENT_LABELS[order.payment_method] ?? null : null;
+const paymentLabel = order?.payment_method ? (PAYMENT_LABELS[order.payment_method] ?? null) : null;
 // The catalog is at / until the home page is pointed elsewhere.
 const shopHref = catalogPath(Astro.locals.settings?.homePage);
 ---
 
-<Layout title={order ? 'Order confirmed' : 'Confirming your order'}>
-  {
-    order ? (
-      <Fragment>
-        <h1 class="mb-2 font-serif text-3xl tracking-tight sm:text-4xl">Thank you! Your order is confirmed.</h1>
-        <p class="mb-6 text-sm text-muted">
-          Order #{orderRef}
-          {order.email && shouldSendCustomerOrderEmail(order.payment_method) && (
-            <Fragment> · a receipt is on its way to {order.email}</Fragment>
-          )}
-        </p>
+<Layout title={order ? "Order confirmed" : "Confirming your order"}>
+  {order ? (
+    <Fragment>
+      <h1 class="mb-2 font-serif text-3xl tracking-tight sm:text-4xl">
+        Thank you! Your order is confirmed.
+      </h1>
+      <p class="mb-6 text-sm text-muted">
+        Order #{orderRef}
+        {order.email && shouldSendCustomerOrderEmail(order.payment_method) && (
+          <Fragment> · a receipt is on its way to {order.email}</Fragment>
+        )}
+      </p>
 
-        <div class="overflow-hidden rounded-lg border border-line bg-surface">
-          <table class="w-full text-left text-sm">
-            <thead class="bg-surface text-muted">
-              <tr>
-                <th class="px-4 py-2 font-medium">Item</th>
-                <th class="px-4 py-2 font-medium">Qty</th>
-                <th class="px-4 py-2 font-medium">Total</th>
+      <div class="overflow-hidden rounded-lg border border-line bg-surface">
+        <table class="w-full text-left text-sm">
+          <thead class="bg-surface text-muted">
+            <tr>
+              <th class="px-4 py-2 font-medium">Item</th>
+              <th class="px-4 py-2 font-medium">Qty</th>
+              <th class="px-4 py-2 font-medium">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((it) => (
+              <tr class="border-t border-line">
+                <td class="px-4 py-2">{it.name}</td>
+                <td class="px-4 py-2">{it.quantity}</td>
+                <td class="px-4 py-2">
+                  {formatPrice(it.price_cents * it.quantity, order.currency)}
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {items.map((it) => (
-                <tr class="border-t border-line">
-                  <td class="px-4 py-2">{it.name}</td>
-                  <td class="px-4 py-2">{it.quantity}</td>
-                  <td class="px-4 py-2">
-                    {formatPrice(it.price_cents * it.quantity, order.currency)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+            ))}
+          </tbody>
+        </table>
+      </div>
 
-        <p class="mt-4 text-lg font-semibold">
-          Total: {formatPrice(order.amount_total_cents, order.currency)}
-        </p>
-        {order.payment_method !== 'demo' && items.some((item) => item.file_key) && isAccessToken(token) && (
+      <p class="mt-4 text-lg font-semibold">
+        Total: {formatPrice(order.amount_total_cents, order.currency)}
+      </p>
+      {order.payment_method !== "demo" &&
+        items.some((item) => item.file_key) &&
+        isAccessToken(token) && (
           <section class="mt-8 rounded-lg border border-line bg-surface p-5">
             <h2 class="font-serif text-2xl">Downloads</h2>
             <ul class="mt-3 space-y-3">
-              {items.filter((item) => item.file_key && item.public_id).map((item) => (
-                <li class="flex flex-wrap items-center justify-between gap-3">
-                  <span>
-                    <strong>{item.file_name ?? item.name}</strong>
-                    {item.file_mime && <small class="ml-2 text-muted">{item.file_mime}</small>}
-                    {item.file_size_bytes != null && (
-                      <small class="ml-2 text-muted">{Math.ceil(item.file_size_bytes / 1024)} KB</small>
+              {items
+                .filter((item) => item.file_key && item.public_id)
+                .map((item) => (
+                  <li class="flex flex-wrap items-center justify-between gap-3">
+                    <span>
+                      <strong>{item.file_name ?? item.name}</strong>
+                      {item.file_mime && <small class="ml-2 text-muted">{item.file_mime}</small>}
+                      {item.file_size_bytes != null && (
+                        <small class="ml-2 text-muted">
+                          {Math.ceil(item.file_size_bytes / 1024)} KB
+                        </small>
+                      )}
+                    </span>
+                    {isFullyRefunded(order) ? (
+                      <span class="text-sm text-muted">Unavailable after refund</span>
+                    ) : (
+                      <a
+                        href={`/order/${token}/download/${item.public_id}`}
+                        class="rounded-md bg-brand px-4 py-2 text-sm font-medium text-on-brand hover:bg-brand-hover"
+                      >
+                        Download
+                      </a>
                     )}
-                  </span>
-                  {isFullyRefunded(order) ? (
-                    <span class="text-sm text-muted">Unavailable after refund</span>
-                  ) : (
-                    <a
-                      href={`/order/${token}/download/${item.public_id}`}
-                      class="rounded-md bg-brand px-4 py-2 text-sm font-medium text-on-brand hover:bg-brand-hover"
-                    >Download</a>
-                  )}
-                </li>
-              ))}
+                  </li>
+                ))}
             </ul>
           </section>
         )}
-        {paymentLabel && (
-          <p class="mt-1 text-sm text-muted">Paid with {paymentLabel}</p>
-        )}
-        {/* Amounts only — the internal note is for the merchant, not the buyer. */}
-        {order.refunded_cents > 0 && (
-          <p class="mt-2 text-sm text-muted">
-            {isFullyRefunded(order)
-              ? `Refunded ${formatPrice(order.refunded_cents, order.currency)}.`
-              : `Refunded ${formatPrice(order.refunded_cents, order.currency)} — ${formatPrice(
-                  order.amount_total_cents - order.refunded_cents,
-                  order.currency,
-                )} still paid.`}
-          </p>
-        )}
-        <a href={shopHref} class="mt-6 inline-block text-accent hover:underline">
-          &larr; Continue shopping
-        </a>
-      </Fragment>
-    ) : (
-      <Fragment>
-        {/* Order not recorded yet — poll until the webhook lands (no JS). */}
-        <meta http-equiv="refresh" content="3" />
-        <h1 class="mb-2 font-serif text-3xl tracking-tight sm:text-4xl">Confirming your order…</h1>
-        <p class="text-muted">
-          We're waiting for payment confirmation. This page refreshes automatically.
+      {paymentLabel && <p class="mt-1 text-sm text-muted">Paid with {paymentLabel}</p>}
+      {/* Amounts only — the internal note is for the merchant, not the buyer. */}
+      {order.refunded_cents > 0 && (
+        <p class="mt-2 text-sm text-muted">
+          {isFullyRefunded(order)
+            ? `Refunded ${formatPrice(order.refunded_cents, order.currency)}.`
+            : `Refunded ${formatPrice(order.refunded_cents, order.currency)} — ${formatPrice(
+                order.amount_total_cents - order.refunded_cents,
+                order.currency,
+              )} still paid.`}
         </p>
-      </Fragment>
-    )
-  }
+      )}
+      <a href={shopHref} class="mt-6 inline-block text-accent hover:underline">
+        &larr; Continue shopping
+      </a>
+    </Fragment>
+  ) : (
+    <Fragment>
+      {/* Order not recorded yet — poll until the webhook lands (no JS). */}
+      <meta http-equiv="refresh" content="3" />
+      <h1 class="mb-2 font-serif text-3xl tracking-tight sm:text-4xl">Confirming your order…</h1>
+      <p class="text-muted">
+        We're waiting for payment confirmation. This page refreshes automatically.
+      </p>
+    </Fragment>
+  )}
 </Layout>

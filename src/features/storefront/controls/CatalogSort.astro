@@ -1,5 +1,5 @@
 ---
-import type { StorefrontSortModel } from '../models';
+import type { StorefrontSortModel } from "../models";
 
 /**
  * Sort controls. The hrefs arrive already built — including the direction flip
@@ -14,23 +14,21 @@ interface Props {
 
 const {
   model,
-  class: className =
-    'mb-8 flex flex-wrap items-baseline gap-x-5 gap-y-1 text-xs uppercase tracking-widest text-muted',
+  class:
+    className = "mb-8 flex flex-wrap items-baseline gap-x-5 gap-y-1 text-xs uppercase tracking-widest text-muted",
 } = Astro.props;
 ---
 
 <div class={className}>
   <span>Sort</span>
-  {
-    model.options.map((option) => (
-      <a
-        href={option.href}
-        aria-current={option.current ? 'true' : undefined}
-        class={`hover:text-brand ${option.current ? 'text-brand' : ''}`}
-      >
-        {option.label}
-        {option.direction === 'asc' ? ' ↑' : option.direction === 'desc' ? ' ↓' : ''}
-      </a>
-    ))
-  }
+  {model.options.map((option) => (
+    <a
+      href={option.href}
+      aria-current={option.current ? "true" : undefined}
+      class={`hover:text-brand ${option.current ? "text-brand" : ""}`}
+    >
+      {option.label}
+      {option.direction === "asc" ? " ↑" : option.direction === "desc" ? " ↓" : ""}
+    </a>
+  ))}
 </div>

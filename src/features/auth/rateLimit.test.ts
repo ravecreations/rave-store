@@ -8,12 +8,9 @@ import {
 } from "./rateLimit";
 
 describe("rateLimitBucket", () => {
-  it.each(["/admin/login", "/account/login", "/account/verify"])(
-    "limits auth POST %s",
-    (path) => {
-      expect(rateLimitBucket("POST", path)).toBe("auth");
-    },
-  );
+  it.each(["/admin/login", "/account/login", "/account/verify"])("limits auth POST %s", (path) => {
+    expect(rateLimitBucket("POST", path)).toBe("auth");
+  });
 
   it.each(["/api/checkout", "/checkout", "/pay/order-token"])("limits checkout POST %s", (path) => {
     expect(rateLimitBucket("POST", path)).toBe("checkout");

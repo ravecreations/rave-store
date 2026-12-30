@@ -1,26 +1,22 @@
 ---
-import { env } from 'cloudflare:workers';
-import AdminLayout from '../../../layouts/AdminLayout.astro';
-import { formatPrice, formatDate, getConfig } from '../../../config';
-import { getCustomerOrders, getCustomerSummary } from '../../../features/customers/db';
-import { orderReference } from '../../../features/orders/number';
-import { paginate, queryHref } from '../../../pagination';
-import Pagination from '../../../components/Pagination.astro';
+import { env } from "cloudflare:workers";
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+import { formatPrice, formatDate, getConfig } from "../../../config";
+import { getCustomerOrders, getCustomerSummary } from "../../../features/customers/db";
+import { orderReference } from "../../../features/orders/number";
+import { paginate, queryHref } from "../../../pagination";
+import Pagination from "../../../components/Pagination.astro";
 
-const email = Astro.params.email ? decodeURIComponent(Astro.params.email) : '';
+const email = Astro.params.email ? decodeURIComponent(Astro.params.email) : "";
 const summary = email ? await getCustomerSummary(env.DB, email) : null;
 
 // Unknown email (no orders) → 404, so the page can't be used to probe addresses.
 if (!summary) {
-  return new Response('Not found', { status: 404 });
+  return new Response("Not found", { status: 404 });
 }
 
 const PAGE_SIZE = 50;
-const { page, offset, totalPages } = paginate(
-  Astro.url.searchParams,
-  summary.orders,
-  PAGE_SIZE,
-);
+const { page, offset, totalPages } = paginate(Astro.url.searchParams, summary.orders, PAGE_SIZE);
 const orders = await getCustomerOrders(env.DB, email, PAGE_SIZE, offset);
 const base = `/admin/customers/${encodeURIComponent(email)}`;
 const hrefFor = (p: number) => queryHref(base, { page: p > 1 ? p : undefined });
@@ -37,7 +33,8 @@ const timeZone = Astro.locals.settings?.timeZone ?? getConfig().timeZone;
   </a>
   <h1 class="mt-4 mb-2 font-serif text-3xl tracking-tight break-all">{email}</h1>
   <p class="mb-8 text-sm text-gray-500">
-    {summary.orders} order{summary.orders === 1 ? '' : 's'} · {formatPrice(summary.lifetime_cents)} lifetime
+    {summary.orders} order{summary.orders === 1 ? "" : "s"} · {formatPrice(summary.lifetime_cents)}{" "}
+    lifetime
   </p>
 
   <table class="admin-table w-full text-left text-sm">
@@ -50,23 +47,27 @@ const timeZone = Astro.locals.settings?.timeZone ?? getConfig().timeZone;
       </tr>
     </thead>
     <tbody>
-      {
-        orders.map((o) => (
-          <tr class="border-b border-line">
-            <td class="py-3 pr-4">
-              <a
-                href={`/admin/orders/${o.public_id}`}
-                class="text-accent tabular-nums hover:underline"
-              >
-                #{orderReference(o.public_id, o.id, onCfg)}
-              </a>
-            </td>
-            <td data-label="Total" class="py-3 pr-4 tabular-nums">{formatPrice(o.amount_total_cents, o.currency)}</td>
-            <td data-label="Status" class="py-3 pr-4">{o.status}</td>
-            <td data-label="When" class="py-3 text-gray-500">{formatDate(o.created_at, undefined, timeZone)}</td>
-          </tr>
-        ))
-      }
+      {orders.map((o) => (
+        <tr class="border-b border-line">
+          <td class="py-3 pr-4">
+            <a
+              href={`/admin/orders/${o.public_id}`}
+              class="text-accent tabular-nums hover:underline"
+            >
+              #{orderReference(o.public_id, o.id, onCfg)}
+            </a>
+          </td>
+          <td data-label="Total" class="py-3 pr-4 tabular-nums">
+            {formatPrice(o.amount_total_cents, o.currency)}
+          </td>
+          <td data-label="Status" class="py-3 pr-4">
+            {o.status}
+          </td>
+          <td data-label="When" class="py-3 text-gray-500">
+            {formatDate(o.created_at, undefined, timeZone)}
+          </td>
+        </tr>
+      ))}
     </tbody>
   </table>
 

@@ -9,7 +9,9 @@ interface Props {
   class?: string;
 }
 
-const { href, class: className = 'hover:text-brand' } = Astro.props;
+const { href, class: className = "hover:text-brand" } = Astro.props;
 ---
 
-<a href={href} class={className}>Account</a>
+<a href={href} class={className}>
+  Account
+</a>

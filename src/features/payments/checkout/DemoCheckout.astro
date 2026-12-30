@@ -1,6 +1,6 @@
 ---
-import { getConfig, formatPrice } from '../../../config';
-import type { PendingPayment } from '../lightning/pending';
+import { getConfig, formatPrice } from "../../../config";
+import type { PendingPayment } from "../lightning/pending";
 
 // Simulated checkout view. Rendered by /pay/[publicId] for demo-backed payments.
 // The form posts back to that same route, which calls settleDemoCheckout().
@@ -11,9 +11,9 @@ interface Props {
 const { pending, declined = null } = Astro.props;
 
 const OUTCOMES: Record<string, string> = {
-  approve: 'Approve payment',
-  decline: 'Decline — card declined',
-  insufficient: 'Decline — insufficient funds',
+  approve: "Approve payment",
+  decline: "Decline — card declined",
+  insufficient: "Decline — insufficient funds",
 };
 const { storeName } = getConfig();
 const total = formatPrice(pending.amount_total_cents, pending.currency);
@@ -87,7 +87,7 @@ try {
         id="email"
         name="email"
         type="email"
-        value={pending.email ?? ''}
+        value={pending.email ?? ""}
         autocomplete="email"
         required
         class="w-full rounded-md border border-line px-3 py-2 text-sm focus:border-brand focus:outline-none"
@@ -142,7 +142,10 @@ try {
     >
       Pay {total}
     </button>
-    <a href="/cart" class="block text-center text-xs uppercase tracking-widest text-faint hover:text-brand">
+    <a
+      href="/cart"
+      class="block text-center text-xs uppercase tracking-widest text-faint hover:text-brand"
+    >
       Cancel
     </a>
   </form>

@@ -1,17 +1,17 @@
 ---
-import { env } from 'cloudflare:workers';
-import Layout from '../layouts/Layout.astro';
-import { getSearchProvider } from '../features/search';
-import { productsInSharedCategories } from '../features/categories/db';
-import ProductCard from '#theme/ProductCard.astro';
-import { buildProductCard } from '../features/storefront/productCard';
-import { getConfig } from '../config';
-import { MAX_PUBLIC_PAGE, paginate, queryHref, requestedPage } from '../pagination';
-import Pagination from '../components/Pagination.astro';
-import { normalizeSearchQuery } from '../features/search/query';
-import { addCacheTags, productCacheTags } from '../features/cache/tags';
+import { env } from "cloudflare:workers";
+import Layout from "../layouts/Layout.astro";
+import { getSearchProvider } from "../features/search";
+import { productsInSharedCategories } from "../features/categories/db";
+import ProductCard from "#theme/ProductCard.astro";
+import { buildProductCard } from "../features/storefront/productCard";
+import { getConfig } from "../config";
+import { MAX_PUBLIC_PAGE, paginate, queryHref, requestedPage } from "../pagination";
+import Pagination from "../components/Pagination.astro";
+import { normalizeSearchQuery } from "../features/search/query";
+import { addCacheTags, productCacheTags } from "../features/cache/tags";
 
-const q = normalizeSearchQuery(Astro.url.searchParams.get('q') ?? '');
+const q = normalizeSearchQuery(Astro.url.searchParams.get("q") ?? "");
 const PAGE_SIZE = 24;
 const requested = requestedPage(Astro.url.searchParams, MAX_PUBLIC_PAGE);
 const requestedOffset = (requested - 1) * PAGE_SIZE;
@@ -28,8 +28,7 @@ if (q && pageInfo.offset !== requestedOffset) {
 }
 const { products, total, correctedTo: suggestion } = result;
 const { page, totalPages } = pageInfo;
-const hrefFor = (p: number) =>
-  queryHref('/search', { q, page: p > 1 ? p : undefined });
+const hrefFor = (p: number) => queryHref("/search", { q, page: p > 1 ? p : undefined });
 const autoCorrected = suggestion !== null;
 
 // Semantic search (with its relevance cutoff) can return only a handful of exact
@@ -55,7 +54,7 @@ const cardOptions = {
   baseUrl: getConfig().images.baseUrl,
   currency: getConfig().currency,
   delivery: Astro.locals.settings?.imageDelivery,
-  sizes: '(min-width: 1024px) 352px, calc(50vw - 36px)',
+  sizes: "(min-width: 1024px) 352px, calc(50vw - 36px)",
 };
 const cards = products.map((product, i) =>
   buildProductCard(product, { ...cardOptions, priority: i === 0 }),
@@ -63,12 +62,10 @@ const cards = products.map((product, i) =>
 const fillerCards = fillers.map((product) => buildProductCard(product, cardOptions));
 ---
 
-<Layout title={q ? `Search: ${q}` : 'Search'}>
+<Layout title={q ? `Search: ${q}` : "Search"}>
   <div class="mb-8">
     <p class="text-xs uppercase tracking-[0.25em] text-muted">Search</p>
-    <h1 class="mt-2 font-serif text-4xl tracking-tight sm:text-5xl">
-      {q ? q : 'Find something'}
-    </h1>
+    <h1 class="mt-2 font-serif text-4xl tracking-tight sm:text-5xl">{q ? q : "Find something"}</h1>
   </div>
 
   <form method="GET" action="/search" class="mb-10 max-w-md" role="search">
@@ -83,50 +80,42 @@ const fillerCards = fillers.map((product) => buildProductCard(product, cardOptio
     />
   </form>
 
-  {
-    q &&
-      (autoCorrected ? (
-        <p class="mb-8 text-sm text-muted">
-          No matches for “{q}” — showing results for{' '}
-          <strong class="font-medium text-ink">{suggestion}</strong>.
-        </p>
-      ) : products.length > 0 ? (
-        <p class="mb-8 text-xs uppercase tracking-widest text-muted">
-          {total} result{total === 1 ? '' : 's'} for “{q}”
-        </p>
-      ) : null)
-  }
+  {q &&
+    (autoCorrected ? (
+      <p class="mb-8 text-sm text-muted">
+        No matches for “{q}” — showing results for{" "}
+        <strong class="font-medium text-ink">{suggestion}</strong>.
+      </p>
+    ) : products.length > 0 ? (
+      <p class="mb-8 text-xs uppercase tracking-widest text-muted">
+        {total} result{total === 1 ? "" : "s"} for “{q}”
+      </p>
+    ) : null)}
 
-  {
-    products.length > 0 && (
+  {products.length > 0 && (
+    <ul class="grid grid-cols-2 gap-x-6 gap-y-12 lg:grid-cols-3">
+      {cards.map((card, i) => (
+        <ProductCard card={card} index={i} />
+      ))}
+    </ul>
+  )}
+
+  {fillers.length > 0 && (
+    <>
+      <p class="mb-8 mt-16 text-xs uppercase tracking-widest text-muted">
+        More from these categories
+      </p>
       <ul class="grid grid-cols-2 gap-x-6 gap-y-12 lg:grid-cols-3">
-        {cards.map((card, i) => (
+        {fillerCards.map((card, i) => (
           <ProductCard card={card} index={i} />
         ))}
       </ul>
-    )
-  }
+    </>
+  )}
 
-  {
-    fillers.length > 0 && (
-      <>
-        <p class="mb-8 mt-16 text-xs uppercase tracking-widest text-muted">
-          More from these categories
-        </p>
-        <ul class="grid grid-cols-2 gap-x-6 gap-y-12 lg:grid-cols-3">
-          {fillerCards.map((card, i) => (
-            <ProductCard card={card} index={i} />
-          ))}
-        </ul>
-      </>
-    )
-  }
-
-  {
-    q && products.length === 0 && (
-      <p class="text-muted">No products match “{q}”. Try a different word.</p>
-    )
-  }
+  {q && products.length === 0 && (
+    <p class="text-muted">No products match “{q}”. Try a different word.</p>
+  )}
 
   <Pagination page={page} totalPages={totalPages} hrefFor={hrefFor} />
 </Layout>

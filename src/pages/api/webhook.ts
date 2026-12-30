@@ -21,7 +21,11 @@ export const POST: APIRoute = async ({ request }) => {
   const settings = await getStoreSettings(env.DB);
   const method = defaultMethod(settings);
 
-  const result = await verifyPaymentWebhook(() => getPaymentProvider(method), payload, request.headers);
+  const result = await verifyPaymentWebhook(
+    () => getPaymentProvider(method),
+    payload,
+    request.headers,
+  );
   if (result instanceof Response) return result;
 
   await recordPaidWebhookOrder(result, origin, method, settings);

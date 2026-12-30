@@ -1,9 +1,9 @@
 ---
-import type { StorefrontShellModel } from '../../features/storefront/models';
-import StoreNav from '../../features/storefront/controls/StoreNav.astro';
-import StoreSearch from '../../features/storefront/controls/StoreSearch.astro';
-import StoreCartControl from '../../features/storefront/controls/StoreCartControl.astro';
-import StoreAccountControl from '../../features/storefront/controls/StoreAccountControl.astro';
+import type { StorefrontShellModel } from "../../features/storefront/models";
+import StoreNav from "../../features/storefront/controls/StoreNav.astro";
+import StoreSearch from "../../features/storefront/controls/StoreSearch.astro";
+import StoreCartControl from "../../features/storefront/controls/StoreCartControl.astro";
+import StoreAccountControl from "../../features/storefront/controls/StoreAccountControl.astro";
 
 /**
  * Studio — a masthead that gets out of the way.
@@ -22,33 +22,29 @@ interface Props {
 
 const { model } = Astro.props;
 const small =
-  'text-[10px] font-medium uppercase tracking-[0.24em] text-[color:var(--studio-muted)] hover:text-[color:var(--studio-bone)]';
+  "text-[10px] font-medium uppercase tracking-[0.24em] text-[color:var(--studio-muted)] hover:text-[color:var(--studio-bone)]";
 ---
 
-{
-  model.announcement && (
-    <div class="bg-brand px-4 py-2.5 text-center text-[10px] font-semibold uppercase tracking-[0.2em] text-[color:var(--color-paper)]">
-      {model.announcement.href ? (
-        <a href={model.announcement.href} class="underline-offset-4 hover:underline">
-          {model.announcement.text}
-        </a>
-      ) : (
-        model.announcement.text
-      )}
-    </div>
-  )
-}
+{model.announcement && (
+  <div class="bg-brand px-4 py-2.5 text-center text-[10px] font-semibold uppercase tracking-[0.2em] text-[color:var(--color-paper)]">
+    {model.announcement.href ? (
+      <a href={model.announcement.href} class="underline-offset-4 hover:underline">
+        {model.announcement.text}
+      </a>
+    ) : (
+      model.announcement.text
+    )}
+  </div>
+)}
 
 <header class="border-b border-line">
   <div class="mx-auto flex max-w-[96rem] flex-wrap items-baseline gap-x-10 gap-y-4 px-12 pb-6 pt-8">
     <a href="/" aria-label={model.storeName} class="shrink-0">
-      {
-        model.logo ? (
-          <img src={model.logo.src} alt={model.logo.alt} class="h-9 max-w-52 object-contain" />
-        ) : (
-          <span class="font-serif text-3xl tracking-[-0.02em]">{model.storeName}</span>
-        )
-      }
+      {model.logo ? (
+        <img src={model.logo.src} alt={model.logo.alt} class="h-9 max-w-52 object-contain" />
+      ) : (
+        <span class="font-serif text-3xl tracking-[-0.02em]">{model.storeName}</span>
+      )}
     </a>
 
     <nav aria-label="Store" class="ml-auto flex min-w-0 items-center gap-6">
@@ -57,16 +53,16 @@ const small =
         class={`hidden min-w-0 items-center gap-6 xl:flex ${small}`}
         disclosureClass={`relative order-last xl:hidden ${small}`}
       />
-      <a href={model.search.action} class={`${small} sm:hidden`}>Search</a>
+      <a href={model.search.action} class={`${small} sm:hidden`}>
+        Search
+      </a>
       {model.account.enabled && <StoreAccountControl href={model.account.href} class={small} />}
-      {
-        model.cart.enabled && (
-          <StoreCartControl
-            href={model.cart.href}
-            class="inline-flex items-center text-[10px] font-medium uppercase tracking-[0.24em] text-[color:var(--studio-bone)] hover:text-brand"
-          />
-        )
-      }
+      {model.cart.enabled && (
+        <StoreCartControl
+          href={model.cart.href}
+          class="inline-flex items-center text-[10px] font-medium uppercase tracking-[0.24em] text-[color:var(--studio-bone)] hover:text-brand"
+        />
+      )}
     </nav>
 
     <StoreSearch

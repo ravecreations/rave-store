@@ -1,21 +1,18 @@
 ---
 export const prerender = false;
-import { env } from 'cloudflare:workers';
-import Layout from '../../layouts/Layout.astro';
-import { getConfig } from '../../config';
-import { readCheckoutForm } from '../../features/http/requestBody';
-import { enabledMethods } from '../../features/payments';
-import { getPendingByPublicId } from '../../features/payments/lightning/pending';
-import { getOrderByPublicId } from '../../features/orders/db';
-import { isLegacyPublicId } from '../../features/ids/publicId.ts';
-import { isAccessToken } from '../../features/ids/token.ts';
-import { resolveAccessToken } from '../../features/orders/guestAccess.ts';
-import DemoCheckout from '../../features/payments/checkout/DemoCheckout.astro';
-import LightningPay from '../../features/payments/checkout/LightningPay.astro';
-import {
-  settleDemoCheckout,
-  settleLightningOnLoad,
-} from '../../features/payments/checkout/settle';
+import { env } from "cloudflare:workers";
+import Layout from "../../layouts/Layout.astro";
+import { getConfig } from "../../config";
+import { readCheckoutForm } from "../../features/http/requestBody";
+import { enabledMethods } from "../../features/payments";
+import { getPendingByPublicId } from "../../features/payments/lightning/pending";
+import { getOrderByPublicId } from "../../features/orders/db";
+import { isLegacyPublicId } from "../../features/ids/publicId.ts";
+import { isAccessToken } from "../../features/ids/token.ts";
+import { resolveAccessToken } from "../../features/orders/guestAccess.ts";
+import DemoCheckout from "../../features/payments/checkout/DemoCheckout.astro";
+import LightningPay from "../../features/payments/checkout/LightningPay.astro";
+import { settleDemoCheckout, settleLightningOnLoad } from "../../features/payments/checkout/settle";
 
 // Single "complete your payment" entry point for the self-rendered rails. The
 // URL carries the guest access token for new checkouts (resolved through the
@@ -31,11 +28,11 @@ if (guestParam && isAccessToken(guestParam)) {
 } else if (guestParam && isLegacyPublicId(guestParam)) {
   orderPublicId = guestParam;
 }
-if (!orderPublicId) return new Response('Not found', { status: 404 });
+if (!orderPublicId) return new Response("Not found", { status: 404 });
 
 // Capability URL: never cache, never leak in referrers.
-Astro.response.headers.set('cache-control', 'private, no-store');
-Astro.response.headers.set('referrer-policy', 'no-referrer');
+Astro.response.headers.set("cache-control", "private, no-store");
+Astro.response.headers.set("referrer-policy", "no-referrer");
 
 // STATUS-FIRST: a settled order redirects to /order/<same guest param>
 // unconditionally — even when the original pending payment has expired.
@@ -45,13 +42,12 @@ if (await getOrderByPublicId(env.DB, orderPublicId)) {
 }
 
 const pending = await getPendingByPublicId(env.DB, orderPublicId);
-if (!pending) return new Response('Not found', { status: 404 });
+if (!pending) return new Response("Not found", { status: 404 });
 
-const isDemo = pending.backend === 'demo';
-const demoDisabled = isDemo && (
-  !Astro.locals.settings || !enabledMethods(Astro.locals.settings).includes('demo')
-);
-const isLightning = pending.backend === 'lnbits' || pending.backend === 'phoenixd';
+const isDemo = pending.backend === "demo";
+const demoDisabled =
+  isDemo && (!Astro.locals.settings || !enabledMethods(Astro.locals.settings).includes("demo"));
+const isLightning = pending.backend === "lnbits" || pending.backend === "phoenixd";
 // An unexpected backend landing here → just show the order page.
 if (!isDemo && !isLightning) return Astro.redirect(`/order/${guestParam}`, 303);
 
@@ -59,7 +55,7 @@ if (!isDemo && !isLightning) return Astro.redirect(`/order/${guestParam}`, 303);
 // invoice's; Demo: 24h). Past it, the unpaid flow fails closed — no rendering
 // the payment UI, no settlement POST.
 const payExpired =
-  pending.status === 'expired' ||
+  pending.status === "expired" ||
   (pending.expires_at != null && Date.parse(pending.expires_at) <= Date.now());
 
 // The execution context lets the confirmation emails finish after the redirect
@@ -68,13 +64,13 @@ const ctx = Astro.locals.cfContext;
 const waitUntil = ctx ? ctx.waitUntil.bind(ctx) : undefined;
 
 let declined: string | null = null;
-if (demoDisabled && Astro.request.method === 'POST') {
-  return new Response('Demo checkout is disabled.', { status: 403 });
+if (demoDisabled && Astro.request.method === "POST") {
+  return new Response("Demo checkout is disabled.", { status: 403 });
 }
-if (isDemo && Astro.request.method === 'POST' && !payExpired) {
+if (isDemo && Astro.request.method === "POST" && !payExpired) {
   const form = await readCheckoutForm(Astro.request).catch(() => undefined);
-  if (form === undefined) return new Response('Invalid checkout form.', { status: 400 });
-  if (form === null) return new Response('Checkout body is too large.', { status: 413 });
+  if (form === undefined) return new Response("Invalid checkout form.", { status: 400 });
+  if (form === null) return new Response("Checkout body is too large.", { status: 413 });
   // Middleware already loaded the settings overlay for this document — hand it
   // down so settlement doesn't re-read it (and the three keys it derives).
   const result = await settleDemoCheckout(
@@ -102,7 +98,7 @@ if (
 const lightningExpired = isLightning && payExpired;
 
 const { storeName } = getConfig();
-const title = isDemo ? 'Demo checkout' : 'Pay with Lightning';
+const title = isDemo ? "Demo checkout" : "Pay with Lightning";
 const description = isDemo
   ? `Simulated checkout for ${storeName}.`
   : `Pay ${storeName} with Bitcoin Lightning.`;

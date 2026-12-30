@@ -148,7 +148,9 @@ const ops = {
   migrate: () => {
     const dbId = readGeneratedConfig().env?.DB?.id;
     if (!dbId) {
-      throw new Error("Missing env.DB.id in .cloudflare/output/v1/workers/default/worker.config.json.");
+      throw new Error(
+        "Missing env.DB.id in .cloudflare/output/v1/workers/default/worker.config.json.",
+      );
     }
     run("npx", ["cf", "d1", "migrations", "apply", dbId, "--dir", "migrations"]);
   },

@@ -1,5 +1,5 @@
 ---
-import type { ContentPageModel } from '../../features/storefront/models';
+import type { ContentPageModel } from "../../features/storefront/models";
 
 /**
  * Market — a compact document frame.
@@ -29,11 +29,7 @@ interface Props {
 const { model } = Astro.props;
 ---
 
-<article
-  class="markdown-content py-6"
-  data-page-layout={model.layout}
-  style={model.layoutStyle}
->
+<article class="markdown-content py-6" data-page-layout={model.layout} style={model.layoutStyle}>
   <h1>{model.title}</h1>
   <Fragment set:html={model.html} />
 </article>

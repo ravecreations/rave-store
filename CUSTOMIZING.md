@@ -63,16 +63,16 @@ A minimal card:
 
 ```astro
 ---
-import type { ProductCardModel } from '../features/storefront/models';
-import StoreImage from '../features/storefront/controls/StoreImage.astro';
+import type { ProductCardModel } from "../features/storefront/models";
+import StoreImage from "../features/storefront/controls/StoreImage.astro";
 
 interface Props {
   card: ProductCardModel;
   index?: number;
-  headingLevel?: 'h2' | 'h3';
+  headingLevel?: "h2" | "h3";
 }
 
-const { card, headingLevel = 'h2' } = Astro.props;
+const { card, headingLevel = "h2" } = Astro.props;
 const Heading = headingLevel;
 ---
 

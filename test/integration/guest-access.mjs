@@ -12,12 +12,14 @@ import {
 import { parsePublicId } from "../../src/features/ids/publicId.ts";
 import { isAccessToken } from "../../src/features/ids/token.ts";
 
-const mf = new Miniflare(convertV4MiniflareOptions({
-  modules: true,
-  script: 'export default { fetch() { return new Response("ok") } }',
-  compatibilityDate: "2026-07-20",
-  d1Databases: ["DB"],
-}));
+const mf = new Miniflare(
+  convertV4MiniflareOptions({
+    modules: true,
+    script: 'export default { fetch() { return new Response("ok") } }',
+    compatibilityDate: "2026-07-20",
+    d1Databases: ["DB"],
+  }),
+);
 
 try {
   const db = await mf.getD1Database("DB");

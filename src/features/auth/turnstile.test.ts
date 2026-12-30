@@ -80,7 +80,10 @@ describe("verifyTurnstileToken", () => {
 
     expect(await verifyTurnstileToken("tok", SECRET)).toBe(false);
     expect(timeout).toHaveBeenCalledWith(5_000);
-    expect(fetchMock).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ signal: timedOut }));
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ signal: timedOut }),
+    );
   });
 });
 

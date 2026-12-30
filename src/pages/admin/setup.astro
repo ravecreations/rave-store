@@ -1,61 +1,69 @@
 ---
 export const prerender = false;
-import { env } from 'cloudflare:workers';
-import AdminLayout from '../../layouts/AdminLayout.astro';
-import { getConfig } from '../../config';
-import { setSetting, getStoreSettings } from '../../features/settings/db';
-import { normalizeTimeZone, allTimeZones } from '../../features/settings/timeZone';
-import { catalogIsEmpty, seedDemoCatalog } from '../../features/seed/demo';
-import { CACHE_TAG } from '../../features/cache/tags';
-import { purgeCacheTags } from '../../features/cache/purge';
-import { MAX_ADMIN_PASSWORD_LENGTH, MIN_ADMIN_PASSWORD_LENGTH, adminPasswordHash, initializeAdminPassword } from '../../features/auth/admin';
-import { readAuthForm } from '../../features/http/requestBody';
+import { env } from "cloudflare:workers";
+import AdminLayout from "../../layouts/AdminLayout.astro";
+import { getConfig } from "../../config";
+import { setSetting, getStoreSettings } from "../../features/settings/db";
+import { normalizeTimeZone, allTimeZones } from "../../features/settings/timeZone";
+import { catalogIsEmpty, seedDemoCatalog } from "../../features/seed/demo";
+import { CACHE_TAG } from "../../features/cache/tags";
+import { purgeCacheTags } from "../../features/cache/purge";
+import {
+  MAX_ADMIN_PASSWORD_LENGTH,
+  MIN_ADMIN_PASSWORD_LENGTH,
+  adminPasswordHash,
+  initializeAdminPassword,
+} from "../../features/auth/admin";
+import { readAuthForm } from "../../features/http/requestBody";
 
 // Middleware protects production setup. Initial passwords can only be created
 // through this form in local Astro development.
 const cfg = getConfig();
 const canInitializePassword = import.meta.env.DEV && !(await adminPasswordHash(env.DB));
-let timeZoneError = '';
-let passwordError = '';
+let timeZoneError = "";
+let passwordError = "";
 
-if (Astro.request.method === 'POST') {
+if (Astro.request.method === "POST") {
   const form = await readAuthForm(Astro.request).catch(() => undefined);
-  if (form === undefined) return new Response('Invalid setup form.', { status: 400 });
-  if (form === null) return new Response('Setup form is too large.', { status: 413 });
-  const name = String(form.get('store_name') ?? '').trim();
-  const tz = normalizeTimeZone(String(form.get('time_zone') ?? ''));
+  if (form === undefined) return new Response("Invalid setup form.", { status: 400 });
+  if (form === null) return new Response("Setup form is too large.", { status: 413 });
+  const name = String(form.get("store_name") ?? "").trim();
+  const tz = normalizeTimeZone(String(form.get("time_zone") ?? ""));
   // Validate everything BEFORE persisting anything, so a bad field never half-saves.
-  if (!tz) timeZoneError = 'Enter a valid IANA time zone, such as UTC or America/New_York.';
+  if (!tz) timeZoneError = "Enter a valid IANA time zone, such as UTC or America/New_York.";
 
-  const [password, duplicatePassword] = form.getAll('admin_password');
+  const [password, duplicatePassword] = form.getAll("admin_password");
   if (canInitializePassword && duplicatePassword !== undefined) {
-    return new Response('Invalid setup form.', { status: 400 });
+    return new Response("Invalid setup form.", { status: 400 });
   }
-  if (canInitializePassword && password !== undefined && password !== '') {
-    if (typeof password !== 'string' || password.length < MIN_ADMIN_PASSWORD_LENGTH ||
-        password.length > MAX_ADMIN_PASSWORD_LENGTH) {
+  if (canInitializePassword && password !== undefined && password !== "") {
+    if (
+      typeof password !== "string" ||
+      password.length < MIN_ADMIN_PASSWORD_LENGTH ||
+      password.length > MAX_ADMIN_PASSWORD_LENGTH
+    ) {
       passwordError = `Use ${MIN_ADMIN_PASSWORD_LENGTH} to ${MAX_ADMIN_PASSWORD_LENGTH} characters.`;
     } else if (!timeZoneError && !(await initializeAdminPassword(env.DB, password))) {
-      passwordError = 'An admin password was already created. Reload to continue.';
+      passwordError = "An admin password was already created. Reload to continue.";
     }
   }
 
   if (!timeZoneError && !passwordError) {
     // Empty name → clear the override (fall back to the build-time STORE_NAME).
-    await setSetting(env.DB, 'store_name', name || null);
-    await setSetting(env.DB, 'time_zone', tz!);
+    await setSetting(env.DB, "store_name", name || null);
+    await setSetting(env.DB, "time_zone", tz!);
     // Optional demo catalog (guarded so it never clobbers an existing catalog; a
     // seed failure shouldn't block finishing — the store just starts empty).
-    if (form.get('seed_demo') === 'on' && (await catalogIsEmpty(env.DB))) {
+    if (form.get("seed_demo") === "on" && (await catalogIsEmpty(env.DB))) {
       try {
         await seedDemoCatalog(env.DB);
       } catch (err) {
-        console.error('Demo catalog seed failed:', err);
+        console.error("Demo catalog seed failed:", err);
       }
     }
-    await setSetting(env.DB, 'setup_complete', '1');
+    await setSetting(env.DB, "setup_complete", "1");
     await purgeCacheTags([CACHE_TAG.shell, CACHE_TAG.catalog]);
-    return Astro.redirect('/admin?msg=setup-complete', 303);
+    return Astro.redirect("/admin?msg=setup-complete", 303);
   }
 }
 
@@ -96,12 +104,14 @@ const catalogEmpty = await catalogIsEmpty(env.DB);
               required
               list="tz-list"
               data-time-zone
-              data-auto-detect={settings.timeZone ? 'false' : 'true'}
+              data-auto-detect={settings.timeZone ? "false" : "true"}
               placeholder="Search e.g. America/New_York"
               class="w-64 rounded-md border border-gray-300 px-3 py-2 text-sm normal-case tracking-normal focus:border-brand focus:outline-none"
             />
             <datalist id="tz-list">
-              {timeZones.map((z) => <option value={z} />)}
+              {timeZones.map((z) => (
+                <option value={z} />
+              ))}
             </datalist>
           </label>
         </div>
@@ -109,8 +119,8 @@ const catalogEmpty = await catalogIsEmpty(env.DB);
         <p class="mt-3 text-xs text-gray-400">
           Currency stays a build-time setting (it's wired through every price) — set
           <code class="rounded bg-gray-100 px-1">currency</code> in
-          <code class="rounded bg-gray-100 px-1">src/config.ts</code>. Current:
-          {' '}{cfg.currency.toUpperCase()}.
+          <code class="rounded bg-gray-100 px-1">src/config.ts</code>. Current:{" "}
+          {cfg.currency.toUpperCase()}.
         </p>
       </section>
 
@@ -136,8 +146,8 @@ const catalogEmpty = await catalogIsEmpty(env.DB);
         <h2 class="text-sm font-semibold uppercase tracking-widest text-gray-500">Payments</h2>
         <p class="mt-2 text-sm text-gray-500">
           <strong>Demo</strong> checkout works right away. Set up real payment methods (card via
-          Stripe, Bitcoin Lightning, or OpenNode) whenever you're ready in
-          {' '}<strong>Settings → Payments</strong> — no need to do it now.
+          Stripe, Bitcoin Lightning, or OpenNode) whenever you're ready in{" "}
+          <strong>Settings → Payments</strong> — no need to do it now.
         </p>
       </section>
 
@@ -150,8 +160,8 @@ const catalogEmpty = await catalogIsEmpty(env.DB);
             class="mt-0.5 rounded border-gray-300 text-brand focus:ring-brand"
           />
           <span>
-            Load the <strong>demo catalog</strong> — 30 sample products across 6 categories,
-            to explore the storefront. Leave unchecked to start empty and add your own.
+            Load the <strong>demo catalog</strong> — 30 sample products across 6 categories, to
+            explore the storefront. Leave unchecked to start empty and add your own.
           </span>
         </label>
       )}
@@ -166,8 +176,8 @@ const catalogEmpty = await catalogIsEmpty(env.DB);
 
   <script>
     // Pre-fill the time zone with the browser's zone on a fresh store (no saved zone).
-    const input = document.querySelector<HTMLInputElement>('[data-time-zone]');
-    if (input?.dataset.autoDetect === 'true') {
+    const input = document.querySelector<HTMLInputElement>("[data-time-zone]");
+    if (input?.dataset.autoDetect === "true") {
       const detected = Intl.DateTimeFormat().resolvedOptions().timeZone;
       if (detected) input.value = detected;
     }

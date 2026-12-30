@@ -3,7 +3,12 @@ import type { Product } from "./db";
 import { normalizeSearchQuery } from "../search/query";
 
 function searchWords(text: string): string[] {
-  return text.normalize("NFC").toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}]*/gu) ?? [];
+  return (
+    text
+      .normalize("NFC")
+      .toLowerCase()
+      .match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}]*/gu) ?? []
+  );
 }
 
 /**

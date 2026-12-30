@@ -27,27 +27,18 @@ interface Props {
 
 const {
   id,
-  label = 'Choose from Media',
+  label = "Choose from Media",
   allowUpload = true,
-  buttonClass = 'rounded-md border border-line px-4 py-2 text-xs font-medium uppercase tracking-wider text-muted hover:border-brand hover:text-brand',
+  buttonClass = "rounded-md border border-line px-4 py-2 text-xs font-medium uppercase tracking-wider text-muted hover:border-brand hover:text-brand",
 } = Astro.props;
 ---
 
 <div class="inline-flex" data-media-picker={id}>
-  <button
-    type="button"
-    data-picker-open
-    hidden
-    class={buttonClass}
-  >
+  <button type="button" data-picker-open hidden class={buttonClass}>
     {label}
   </button>
   {/* No-JS fallback: manage files on the Media page instead. */}
-  <a
-    data-picker-fallback
-    href="/admin/media"
-    class={buttonClass}
-  >
+  <a data-picker-fallback href="/admin/media" class={buttonClass}>
     {label}
   </a>
 
@@ -68,29 +59,30 @@ const {
       </button>
     </div>
 
-    {
-      allowUpload && (
-        <div class="flex flex-wrap items-center gap-3 border-b border-line px-5 py-3">
-          <input
-            type="file"
-            data-picker-file
-            accept="image/jpeg,image/png,image/webp,image/gif"
-            class="block w-full text-sm text-muted file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-brand file:px-4 file:py-2 file:text-xs file:font-medium file:uppercase file:tracking-wider file:text-on-brand hover:file:bg-brand-hover sm:w-auto"
-          />
-          <button
-            type="button"
-            data-picker-upload
-            class="rounded-md bg-brand px-3 py-1.5 text-xs font-medium uppercase tracking-wider text-on-brand hover:bg-brand-hover"
-          >
-            Upload
-          </button>
-        </div>
-      )
-    }
+    {allowUpload && (
+      <div class="flex flex-wrap items-center gap-3 border-b border-line px-5 py-3">
+        <input
+          type="file"
+          data-picker-file
+          accept="image/jpeg,image/png,image/webp,image/gif"
+          class="block w-full text-sm text-muted file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-brand file:px-4 file:py-2 file:text-xs file:font-medium file:uppercase file:tracking-wider file:text-on-brand hover:file:bg-brand-hover sm:w-auto"
+        />
+        <button
+          type="button"
+          data-picker-upload
+          class="rounded-md bg-brand px-3 py-1.5 text-xs font-medium uppercase tracking-wider text-on-brand hover:bg-brand-hover"
+        >
+          Upload
+        </button>
+      </div>
+    )}
 
     <p data-picker-error class="hidden px-5 pt-3 text-sm text-red-700"></p>
 
-    <div data-picker-grid class="grid max-h-[60vh] grid-cols-3 gap-4 overflow-y-auto p-5 sm:grid-cols-4">
+    <div
+      data-picker-grid
+      class="grid max-h-[60vh] grid-cols-3 gap-4 overflow-y-auto p-5 sm:grid-cols-4"
+    >
       <p class="col-span-full py-8 text-center text-sm text-muted">Loading…</p>
     </div>
 
@@ -135,15 +127,15 @@ const {
     offset: number;
   }
 
-  document.querySelectorAll<HTMLElement>('[data-media-picker]').forEach((root) => {
-    const dialog = root.querySelector<HTMLDialogElement>('[data-picker-dialog]')!;
-    const grid = root.querySelector<HTMLElement>('[data-picker-grid]')!;
-    const errorEl = root.querySelector<HTMLElement>('[data-picker-error]')!;
-    const countEl = root.querySelector<HTMLElement>('[data-picker-count]')!;
-    const prev = root.querySelector<HTMLButtonElement>('[data-picker-prev]')!;
-    const next = root.querySelector<HTMLButtonElement>('[data-picker-next]')!;
-    const openBtn = root.querySelector<HTMLButtonElement>('[data-picker-open]')!;
-    const fallback = root.querySelector<HTMLElement>('[data-picker-fallback]')!;
+  document.querySelectorAll<HTMLElement>("[data-media-picker]").forEach((root) => {
+    const dialog = root.querySelector<HTMLDialogElement>("[data-picker-dialog]")!;
+    const grid = root.querySelector<HTMLElement>("[data-picker-grid]")!;
+    const errorEl = root.querySelector<HTMLElement>("[data-picker-error]")!;
+    const countEl = root.querySelector<HTMLElement>("[data-picker-count]")!;
+    const prev = root.querySelector<HTMLButtonElement>("[data-picker-prev]")!;
+    const next = root.querySelector<HTMLButtonElement>("[data-picker-next]")!;
+    const openBtn = root.querySelector<HTMLButtonElement>("[data-picker-open]")!;
+    const fallback = root.querySelector<HTMLElement>("[data-picker-fallback]")!;
 
     // JS is available, so swap the plain link for the dialog trigger.
     openBtn.hidden = false;
@@ -155,9 +147,9 @@ const {
 
     const showError = (message: string) => {
       errorEl.textContent = message;
-      errorEl.classList.remove('hidden');
+      errorEl.classList.remove("hidden");
     };
-    const clearError = () => errorEl.classList.add('hidden');
+    const clearError = () => errorEl.classList.add("hidden");
 
     async function load(pageOffset = 0) {
       const id = ++loadId;
@@ -168,32 +160,32 @@ const {
       let payload: PickerPage;
       try {
         const res = await fetch(`/api/admin/media?limit=${PAGE_SIZE}&offset=${pageOffset}`, {
-          headers: { accept: 'application/json' },
+          headers: { accept: "application/json" },
         });
         if (!res.ok) throw new Error(`Media list failed (${res.status})`);
         payload = (await res.json()) as PickerPage;
       } catch (err) {
         if (id !== loadId) return;
-        grid.innerHTML = '';
+        grid.innerHTML = "";
         prev.disabled = offset === 0;
         next.disabled = offset + PAGE_SIZE >= total;
-        showError(err instanceof Error ? err.message : 'Could not load media.');
+        showError(err instanceof Error ? err.message : "Could not load media.");
         return;
       }
 
       if (id !== loadId) return;
       offset = payload.offset;
       total = payload.total;
-      grid.innerHTML = '';
+      grid.innerHTML = "";
       if (payload.media.length === 0) {
         grid.innerHTML =
           '<p class="col-span-full py-8 text-center text-sm text-muted">No images yet.</p>';
       }
       for (const item of payload.media) {
-        const button = document.createElement('button');
-        button.type = 'button';
+        const button = document.createElement("button");
+        button.type = "button";
         button.className =
-          'group flex flex-col gap-1 rounded-md border border-line p-2 text-left hover:border-brand';
+          "group flex flex-col gap-1 rounded-md border border-line p-2 text-left hover:border-brand";
         button.innerHTML = `
           <span class="block aspect-square overflow-hidden rounded bg-surface">
             <img alt="" loading="lazy" decoding="async"
@@ -201,12 +193,10 @@ const {
           </span>
           <span class="truncate text-xs"></span>`;
         // The media row may have legacy names and keys. Set both through DOM properties.
-        button.querySelector('img')!.src = item.url;
-        button.querySelector('span:last-child')!.textContent = item.originalName;
-        button.addEventListener('click', () => {
-          dialog.dispatchEvent(
-            new CustomEvent('media:selected', { detail: item, bubbles: true }),
-          );
+        button.querySelector("img")!.src = item.url;
+        button.querySelector("span:last-child")!.textContent = item.originalName;
+        button.addEventListener("click", () => {
+          dialog.dispatchEvent(new CustomEvent("media:selected", { detail: item, bubbles: true }));
           dialog.close();
         });
         grid.appendChild(button);
@@ -218,40 +208,40 @@ const {
       next.disabled = offset + PAGE_SIZE >= total;
     }
 
-    openBtn.addEventListener('click', () => {
+    openBtn.addEventListener("click", () => {
       dialog.showModal();
       load();
     });
-    root.querySelector('[data-picker-close]')!.addEventListener('click', () => dialog.close());
-    prev.addEventListener('click', () => {
+    root.querySelector("[data-picker-close]")!.addEventListener("click", () => dialog.close());
+    prev.addEventListener("click", () => {
       load(Math.max(0, offset - PAGE_SIZE));
     });
-    next.addEventListener('click', () => {
+    next.addEventListener("click", () => {
       load(offset + PAGE_SIZE);
     });
 
-    const uploadBtn = root.querySelector<HTMLButtonElement>('[data-picker-upload]');
-    uploadBtn?.addEventListener('click', async () => {
-      const input = root.querySelector<HTMLInputElement>('[data-picker-file]')!;
+    const uploadBtn = root.querySelector<HTMLButtonElement>("[data-picker-upload]");
+    uploadBtn?.addEventListener("click", async () => {
+      const input = root.querySelector<HTMLInputElement>("[data-picker-file]")!;
       const file = input.files?.[0];
-      if (!file) return showError('Choose a file first.');
+      if (!file) return showError("Choose a file first.");
       clearError();
       uploadBtn.disabled = true;
       try {
         const body = new FormData();
-        body.append('files', file);
-        const res = await fetch('/api/admin/media', {
-          method: 'POST',
-          headers: { accept: 'application/json' },
+        body.append("files", file);
+        const res = await fetch("/api/admin/media", {
+          method: "POST",
+          headers: { accept: "application/json" },
           body,
         });
         const payload = (await res.json()) as { error?: string };
-        if (!res.ok) throw new Error(payload.error ?? 'Upload failed.');
-        input.value = '';
+        if (!res.ok) throw new Error(payload.error ?? "Upload failed.");
+        input.value = "";
         // Reload page one so the newest upload is visible.
         await load();
       } catch (err) {
-        showError(err instanceof Error ? err.message : 'Upload failed.');
+        showError(err instanceof Error ? err.message : "Upload failed.");
       } finally {
         uploadBtn.disabled = false;
       }

@@ -65,7 +65,10 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
   if (!product || !product.active || !product.public_id) return done();
 
   const selection = await resolveBuyNowSelection(
-    env.DB, product, form.get("variant_id"), form.getAll("extra"),
+    env.DB,
+    product,
+    form.get("variant_id"),
+    form.getAll("extra"),
   );
   if ("error" in selection) {
     return redirect(`/products/${product.slug}?error=${encodeURIComponent(selection.error)}`, 303);

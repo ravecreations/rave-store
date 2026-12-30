@@ -1,6 +1,6 @@
 ---
-import type { ProductCardModel } from '../../../../src/features/storefront/models';
-import StoreImage from '../../../../src/features/storefront/controls/StoreImage.astro';
+import type { ProductCardModel } from "../../../../src/features/storefront/models";
+import StoreImage from "../../../../src/features/storefront/controls/StoreImage.astro";
 
 /**
  * A deliberately different product card, structurally — not a restyle of the
@@ -25,7 +25,7 @@ const { card } = Astro.props;
     <figcaption>
       <p class="alt-card__price">{card.formattedPrice}</p>
       <a href={card.href}>{card.name}</a>
-      <p class="alt-card__availability">{card.inStock ? 'Available' : 'Sold out'}</p>
+      <p class="alt-card__availability">{card.inStock ? "Available" : "Sold out"}</p>
     </figcaption>
   </figure>
 </li>

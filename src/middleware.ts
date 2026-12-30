@@ -13,7 +13,12 @@ import {
   groupMenus,
   type MenuItemRow,
 } from "./features/navigation/db";
-import { checkRateLimit, rateLimitBucket, rateLimitPath, rateLimitedResponse } from "./features/auth/rateLimit";
+import {
+  checkRateLimit,
+  rateLimitBucket,
+  rateLimitPath,
+  rateLimitedResponse,
+} from "./features/auth/rateLimit";
 import { responseCacheControl } from "./features/cache/public";
 import { addCacheTags, responseCacheTags } from "./features/cache/tags";
 import { normalizeSearchQuery } from "./features/search/query";

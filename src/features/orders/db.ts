@@ -636,7 +636,13 @@ export async function recordPaidOrder(
               ) AND ${stockWasNotHeld} AND stock > 0
               RETURNING stock`,
           )
-          .bind(it.quantity, variantId, o.providerSessionId, settlementToken, o.reservationId ?? null),
+          .bind(
+            it.quantity,
+            variantId,
+            o.providerSessionId,
+            settlementToken,
+            o.reservationId ?? null,
+          ),
       );
       if (it.productId != null) {
         stockUpdates.push({
@@ -686,7 +692,13 @@ export async function recordPaidOrder(
               ) AND ${stockWasNotHeld} AND stock > 0
               RETURNING stock`,
           )
-          .bind(it.quantity, it.productId, o.providerSessionId, settlementToken, o.reservationId ?? null),
+          .bind(
+            it.quantity,
+            it.productId,
+            o.providerSessionId,
+            settlementToken,
+            o.reservationId ?? null,
+          ),
       );
       stockUpdates.push({
         statementIndex: stmts.length - 1,

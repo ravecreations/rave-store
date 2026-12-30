@@ -1,5 +1,5 @@
 ---
-import type { StorefrontPaginationModel } from '../models';
+import type { StorefrontPaginationModel } from "../models";
 
 /**
  * Page links. Owns the navigation landmark, `aria-current="page"`, and the
@@ -11,36 +11,34 @@ interface Props {
   class?: string;
 }
 
-const { model, class: className = 'mt-14 flex items-center justify-center gap-1' } = Astro.props;
-const linkCls = 'px-3 py-1.5 text-xs uppercase tracking-widest text-muted hover:text-brand';
+const { model, class: className = "mt-14 flex items-center justify-center gap-1" } = Astro.props;
+const linkCls = "px-3 py-1.5 text-xs uppercase tracking-widest text-muted hover:text-brand";
 ---
 
-{
-  model.totalPages > 1 && (
-    <nav class={className} aria-label="Pagination">
-      {model.prevHref && (
-        <a href={model.prevHref} class={linkCls} rel="prev">
-          Prev
+{model.totalPages > 1 && (
+  <nav class={className} aria-label="Pagination">
+    {model.prevHref && (
+      <a href={model.prevHref} class={linkCls} rel="prev">
+        Prev
+      </a>
+    )}
+    {model.items.map((item) =>
+      item.page === null ? (
+        <span class="px-2 text-xs text-faint">…</span>
+      ) : (
+        <a
+          href={item.href}
+          aria-current={item.current ? "page" : undefined}
+          class={`${linkCls} ${item.current ? "font-medium text-brand" : ""}`}
+        >
+          {item.page}
         </a>
-      )}
-      {model.items.map((item) =>
-        item.page === null ? (
-          <span class="px-2 text-xs text-faint">…</span>
-        ) : (
-          <a
-            href={item.href}
-            aria-current={item.current ? 'page' : undefined}
-            class={`${linkCls} ${item.current ? 'font-medium text-brand' : ''}`}
-          >
-            {item.page}
-          </a>
-        ),
-      )}
-      {model.nextHref && (
-        <a href={model.nextHref} class={linkCls} rel="next">
-          Next
-        </a>
-      )}
-    </nav>
-  )
-}
+      ),
+    )}
+    {model.nextHref && (
+      <a href={model.nextHref} class={linkCls} rel="next">
+        Next
+      </a>
+    )}
+  </nav>
+)}

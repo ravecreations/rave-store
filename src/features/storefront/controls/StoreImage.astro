@@ -1,5 +1,5 @@
 ---
-import type { StorefrontImage } from '../models';
+import type { StorefrontImage } from "../models";
 
 /**
  * Renders an already-resolved storefront image.
@@ -17,7 +17,7 @@ interface Props {
   fade?: boolean;
 }
 
-const { image, class: className = '', fade = false } = Astro.props;
+const { image, class: className = "", fade = false } = Astro.props;
 ---
 
 {/* width/height are a square (1:1) aspect hint to reserve space (no CLS) — the
@@ -36,9 +36,9 @@ const { image, class: className = '', fade = false } = Astro.props;
   class={className}
   width="600"
   height="600"
-  loading={image.priority ? 'eager' : 'lazy'}
-  fetchpriority={image.priority ? 'high' : 'auto'}
+  loading={image.priority ? "eager" : "lazy"}
+  fetchpriority={image.priority ? "high" : "auto"}
   decoding="async"
   sizes={image.sizes}
-  data-image-fade={fade && !image.priority ? '' : undefined}
+  data-image-fade={fade && !image.priority ? "" : undefined}
 />

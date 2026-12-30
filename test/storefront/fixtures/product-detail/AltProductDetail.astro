@@ -2,9 +2,9 @@
 import type {
   ProductDetailModel,
   ProductPurchaseModel,
-} from '../../../../src/features/storefront/models';
-import ProductGallery from '../../../../src/features/storefront/controls/ProductGallery.astro';
-import ProductPurchaseForm from '../../../../src/features/storefront/controls/ProductPurchaseForm.astro';
+} from "../../../../src/features/storefront/models";
+import ProductGallery from "../../../../src/features/storefront/controls/ProductGallery.astro";
+import ProductPurchaseForm from "../../../../src/features/storefront/controls/ProductPurchaseForm.astro";
 
 /**
  * A structurally different product page: purchase controls ABOVE the gallery,
@@ -27,7 +27,7 @@ const { model, purchase } = Astro.props;
 <article class="alt-detail">
   <h1>{model.name}</h1>
   <p class="alt-detail__price">
-    {model.priceVaries && 'from '}
+    {model.priceVaries && "from "}
     {model.formattedPrice}
   </p>
 

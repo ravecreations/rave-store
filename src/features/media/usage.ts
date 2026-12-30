@@ -70,13 +70,11 @@ export async function mediaUsageForIds(
     product_public_id: string | null;
     product_name: string;
   }>) {
-    usage
-      .get(row.media_id)
-      ?.products.push({
-        id: row.product_id,
-        public_id: row.product_public_id,
-        name: row.product_name,
-      });
+    usage.get(row.media_id)?.products.push({
+      id: row.product_id,
+      public_id: row.product_public_id,
+      name: row.product_name,
+    });
   }
   for (const row of (pages.results ?? []) as Array<{
     media_id: number;

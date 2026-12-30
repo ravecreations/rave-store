@@ -1,8 +1,8 @@
 ---
-import type { CatalogPageModel } from '../../features/storefront/models';
-import ProductCard from './ProductCard.astro';
-import CatalogSort from '../../features/storefront/controls/CatalogSort.astro';
-import CatalogPagination from '../../features/storefront/controls/CatalogPagination.astro';
+import type { CatalogPageModel } from "../../features/storefront/models";
+import ProductCard from "./ProductCard.astro";
+import CatalogSort from "../../features/storefront/controls/CatalogSort.astro";
+import CatalogPagination from "../../features/storefront/controls/CatalogPagination.astro";
 
 /**
  * STORE-OWNED. Edit freely — this file belongs to your store.
@@ -26,25 +26,23 @@ const { model } = Astro.props;
 
 <div class="mb-10">
   <p class="text-xs uppercase tracking-[0.25em] text-neon-cyan">{model.eyebrow}</p>
-  <h1
-    class="mt-2 bg-gradient-to-r from-brand via-neon-cyan to-neon-yellow bg-clip-text font-serif text-4xl font-bold tracking-tight text-transparent sm:text-5xl"
-  >{model.heading}</h1>
+  <h1 class="mt-2 bg-gradient-to-r from-brand via-neon-cyan to-neon-yellow bg-clip-text font-serif text-4xl font-bold tracking-tight text-transparent sm:text-5xl">
+    {model.heading}
+  </h1>
 </div>
 
-{
-  model.categories.length > 0 && (
-    <div class="mb-12 flex flex-wrap gap-x-6 gap-y-2 text-xs uppercase tracking-widest text-muted">
-      {model.categories.map((category) => (
-        <a
-          href={category.href}
-          class="rounded-full border border-line px-3 py-1 hover:border-brand hover:text-brand"
-        >
-          {category.text}
-        </a>
-      ))}
-    </div>
-  )
-}
+{model.categories.length > 0 && (
+  <div class="mb-12 flex flex-wrap gap-x-6 gap-y-2 text-xs uppercase tracking-widest text-muted">
+    {model.categories.map((category) => (
+      <a
+        href={category.href}
+        class="rounded-full border border-line px-3 py-1 hover:border-brand hover:text-brand"
+      >
+        {category.text}
+      </a>
+    ))}
+  </div>
+)}
 
 <CatalogSort model={model.sort} />
 
@@ -60,7 +58,9 @@ const { model } = Astro.props;
 }
 
 <ul class="grid grid-cols-2 gap-x-6 gap-y-12 lg:grid-cols-3">
-  {model.products.map((card, i) => <ProductCard card={card} index={i} />)}
+  {model.products.map((card, i) => (
+    <ProductCard card={card} index={i} />
+  ))}
 </ul>
 
 <CatalogPagination model={model.pagination} />

@@ -1,34 +1,34 @@
 ---
 export const prerender = false;
-import Layout from '../../layouts/Layout.astro';
-import { readAuthForm } from '../../features/http/requestBody';
+import Layout from "../../layouts/Layout.astro";
+import { readAuthForm } from "../../features/http/requestBody";
 import {
   accountsEnabled,
   redeemLoginToken,
   setCustomerSession,
-} from '../../features/auth/customer';
+} from "../../features/auth/customer";
 
-if (!(await accountsEnabled())) return Astro.redirect('/', 303);
+if (!(await accountsEnabled())) return Astro.redirect("/", 303);
 
 // A mail scanner can follow the link without consuming it. The user confirms
 // with a same-origin POST to redeem the token.
 // Send only the origin so the query token stays private and the form retains
 // the Origin header required by the same-origin check.
-Astro.response.headers.set('Referrer-Policy', 'strict-origin');
-const token = Astro.url.searchParams.get('token');
-if (Astro.request.method === 'POST') {
+Astro.response.headers.set("Referrer-Policy", "strict-origin");
+const token = Astro.url.searchParams.get("token");
+if (Astro.request.method === "POST") {
   const form = await readAuthForm(Astro.request).catch(() => undefined);
-  if (form === undefined) return new Response('Invalid sign-in form.', { status: 400 });
-  if (form === null) return new Response('Sign-in form is too large.', { status: 413 });
-  const [submitted, duplicateToken] = form.getAll('token');
-  if (duplicateToken !== undefined) return new Response('Invalid sign-in form.', { status: 400 });
-  const email = await redeemLoginToken(typeof submitted === 'string' ? submitted : null);
-  if (!email) return Astro.redirect('/account/login?error=expired', 303);
+  if (form === undefined) return new Response("Invalid sign-in form.", { status: 400 });
+  if (form === null) return new Response("Sign-in form is too large.", { status: 413 });
+  const [submitted, duplicateToken] = form.getAll("token");
+  if (duplicateToken !== undefined) return new Response("Invalid sign-in form.", { status: 400 });
+  const email = await redeemLoginToken(typeof submitted === "string" ? submitted : null);
+  if (!email) return Astro.redirect("/account/login?error=expired", 303);
 
-  await setCustomerSession(Astro.cookies, email, Astro.url.protocol === 'https:');
-  return Astro.redirect('/account', 303);
+  await setCustomerSession(Astro.cookies, email, Astro.url.protocol === "https:");
+  return Astro.redirect("/account", 303);
 }
-if (!token) return Astro.redirect('/account/login?error=expired', 303);
+if (!token) return Astro.redirect("/account/login?error=expired", 303);
 ---
 
 <Layout title="Confirm sign-in">

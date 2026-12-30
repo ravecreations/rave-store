@@ -154,7 +154,9 @@ export async function resolveBuyNowSelection(
 ): Promise<{ variant: ProductVariant | null; extras: ProductExtra[] } | { error: string }> {
   const variants = await listVariants(db, product.id);
   const variantId = parsePublicId(variantField, "variant");
-  const variant = variantId ? (variants.find((option) => option.public_id === variantId) ?? null) : null;
+  const variant = variantId
+    ? (variants.find((option) => option.public_id === variantId) ?? null)
+    : null;
   if (!variant && (variants.length > 0 || String(variantField ?? "").trim())) {
     return {
       error: variants.length

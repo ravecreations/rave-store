@@ -20,12 +20,14 @@ import {
   MAX_ATTEMPTS,
 } from "../../src/features/email/outboxStore.ts";
 
-const mf = new Miniflare(convertV4MiniflareOptions({
-  modules: true,
-  script: 'export default { fetch() { return new Response("ok") } }',
-  compatibilityDate: "2026-07-20",
-  d1Databases: ["DB"],
-}));
+const mf = new Miniflare(
+  convertV4MiniflareOptions({
+    modules: true,
+    script: 'export default { fetch() { return new Response("ok") } }',
+    compatibilityDate: "2026-07-20",
+    d1Databases: ["DB"],
+  }),
+);
 
 try {
   const db = await mf.getD1Database("DB");
@@ -319,7 +321,11 @@ try {
   };
   assert.equal(await recordPaidOrder(db, expiredDemoOrder), null, "demo expiry precedes the sweep");
   await releaseExpiredReservations(db);
-  assert.equal(await recordPaidOrder(db, expiredDemoOrder), null, "expired demo cannot settle late");
+  assert.equal(
+    await recordPaidOrder(db, expiredDemoOrder),
+    null,
+    "expired demo cannot settle late",
+  );
   assert.equal(
     (
       await db

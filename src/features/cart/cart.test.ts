@@ -1,6 +1,13 @@
 import { describe, it, expect } from "vitest";
 import type { AstroCookies } from "astro";
-import { cartCount, cartExceedsStock, clearPurchasedCart, markCartCheckout, readCart, writeCart } from "./cart";
+import {
+  cartCount,
+  cartExceedsStock,
+  clearPurchasedCart,
+  markCartCheckout,
+  readCart,
+  writeCart,
+} from "./cart";
 
 const P = "prod_k7m2qx8vn6";
 const V = "var_n9fx2km7qc";

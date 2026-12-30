@@ -1,14 +1,14 @@
 ---
-import { env } from 'cloudflare:workers';
-import AdminLayout from '../../../layouts/AdminLayout.astro';
-import { formatPrice } from '../../../config';
-import { listAllProducts, countAllProducts } from '../../../features/products/db';
-import ProductImage from '../../../features/products/ProductImage.astro';
-import { orderByClause } from '../../../features/products/sort';
-import { paginate, queryHref } from '../../../pagination';
-import Pagination from '../../../components/Pagination.astro';
-import { menuReferencesFor } from '../../../features/navigation/admin';
-import FilterBar from '../../../components/FilterBar.astro';
+import { env } from "cloudflare:workers";
+import AdminLayout from "../../../layouts/AdminLayout.astro";
+import { formatPrice } from "../../../config";
+import { listAllProducts, countAllProducts } from "../../../features/products/db";
+import ProductImage from "../../../features/products/ProductImage.astro";
+import { orderByClause } from "../../../features/products/sort";
+import { paginate, queryHref } from "../../../pagination";
+import Pagination from "../../../components/Pagination.astro";
+import { menuReferencesFor } from "../../../features/navigation/admin";
+import FilterBar from "../../../components/FilterBar.astro";
 import {
   parseProductFilters,
   productFilterClause,
@@ -16,12 +16,12 @@ import {
   hasProductFilters,
   PRODUCT_STATUS_OPTIONS,
   PRODUCT_STOCK_OPTIONS,
-} from '../../../features/products/filter';
+} from "../../../features/products/filter";
 
 // Auth: /admin and /api/admin are gated by src/middleware.ts. See README → Admin auth.
 
-const sort = Astro.url.searchParams.get('sort');
-const dir = Astro.url.searchParams.get('dir');
+const sort = Astro.url.searchParams.get("sort");
+const dir = Astro.url.searchParams.get("dir");
 const order = orderByClause(sort, dir);
 
 const filters = parseProductFilters(Astro.url.searchParams);
@@ -31,29 +31,29 @@ const filtered = hasProductFilters(filters);
 
 const PAGE_SIZE = 30;
 const matchCount = await countAllProducts(env.DB, filterClause);
-const { page, offset, totalPages } = paginate(
-  Astro.url.searchParams,
-  matchCount,
-  PAGE_SIZE,
-);
+const { page, offset, totalPages } = paginate(Astro.url.searchParams, matchCount, PAGE_SIZE);
 const products = await listAllProducts(env.DB, PAGE_SIZE, offset, order, filterClause);
 // Bounded to this page of rows, so the nav warning costs one query, not one
 // per product.
-const menuRefs = await menuReferencesFor(env.DB, 'product', products.map((p) => p.id));
+const menuRefs = await menuReferencesFor(
+  env.DB,
+  "product",
+  products.map((p) => p.id),
+);
 // Sort and pagination links carry the active filters, so paging or re-sorting
 // a filtered list doesn't silently drop back to everything.
 const filterQuery = productFilterParams(filters);
 const hrefFor = (p: number) =>
-  queryHref('/admin/products', { ...filterQuery, sort, dir, page: p > 1 ? p : undefined });
+  queryHref("/admin/products", { ...filterQuery, sort, dir, page: p > 1 ? p : undefined });
 
 // Column header → sort by it, toggling direction (default asc on a new column).
 const sortHref = (col: string) =>
-  queryHref('/admin/products', {
+  queryHref("/admin/products", {
     ...filterQuery,
     sort: col,
-    dir: sort === col && dir === 'asc' ? 'desc' : 'asc',
+    dir: sort === col && dir === "asc" ? "desc" : "asc",
   });
-const arrow = (col: string) => (sort === col ? (dir === 'asc' ? ' ↑' : ' ↓') : '');
+const arrow = (col: string) => (sort === col ? (dir === "asc" ? " ↑" : " ↓") : "");
 ---
 
 <AdminLayout title="Products" active="products">
@@ -73,19 +73,19 @@ const arrow = (col: string) => (sort === col ? (dir === 'asc' ? ' ↑' : ' ↓')
     count={matchCount}
     noun="product"
     hidden={{ sort: sort ?? undefined, dir: dir ?? undefined }}
-    search={{ name: 'q', value: filters.q, placeholder: 'Product name' }}
+    search={{ name: "q", value: filters.q, placeholder: "Product name" }}
     selects={[
       {
-        name: 'status',
-        label: 'Visibility',
-        anyLabel: 'All products',
+        name: "status",
+        label: "Visibility",
+        anyLabel: "All products",
         value: filters.status,
         options: PRODUCT_STATUS_OPTIONS,
       },
       {
-        name: 'stock',
-        label: 'Stock',
-        anyLabel: 'Any stock',
+        name: "stock",
+        label: "Stock",
+        anyLabel: "Any stock",
         value: filters.stock,
         options: PRODUCT_STOCK_OPTIONS,
       },
@@ -94,29 +94,38 @@ const arrow = (col: string) => (sort === col ? (dir === 'asc' ? ' ↑' : ' ↓')
 
   <div class="sm:overflow-x-auto">
     <table class="admin-table w-full text-left text-sm sm:min-w-[42rem]">
-    <thead>
-      <tr class="border-b border-line text-xs uppercase tracking-widest text-gray-400">
-        <th class="py-3 pr-4 font-normal">
-          <a href={sortHref('name')} class="hover:text-brand">Product{arrow('name')}</a>
-        </th>
-        <th class="py-3 pr-4 font-normal">
-          <a href={sortHref('price')} class="hover:text-brand">Price{arrow('price')}</a>
-        </th>
-        <th class="py-3 pr-4 font-normal">
-          <a href={sortHref('stock')} class="hover:text-brand">Stock{arrow('stock')}</a>
-        </th>
-        <th class="py-3 pr-4 font-normal">
-          <a href={sortHref('sold')} class="hover:text-brand">Sold{arrow('sold')}</a>
-        </th>
-        <th class="py-3 pr-4 font-normal">
-          <a href={sortHref('active')} class="hover:text-brand">Active{arrow('active')}</a>
-        </th>
-        <th class="py-3 text-right font-normal">Actions</th>
-      </tr>
-    </thead>
-    <tbody>
-      {
-        products.map((p) => (
+      <thead>
+        <tr class="border-b border-line text-xs uppercase tracking-widest text-gray-400">
+          <th class="py-3 pr-4 font-normal">
+            <a href={sortHref("name")} class="hover:text-brand">
+              Product{arrow("name")}
+            </a>
+          </th>
+          <th class="py-3 pr-4 font-normal">
+            <a href={sortHref("price")} class="hover:text-brand">
+              Price{arrow("price")}
+            </a>
+          </th>
+          <th class="py-3 pr-4 font-normal">
+            <a href={sortHref("stock")} class="hover:text-brand">
+              Stock{arrow("stock")}
+            </a>
+          </th>
+          <th class="py-3 pr-4 font-normal">
+            <a href={sortHref("sold")} class="hover:text-brand">
+              Sold{arrow("sold")}
+            </a>
+          </th>
+          <th class="py-3 pr-4 font-normal">
+            <a href={sortHref("active")} class="hover:text-brand">
+              Active{arrow("active")}
+            </a>
+          </th>
+          <th class="py-3 text-right font-normal">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {products.map((p) => (
           <tr class="border-b border-line">
             <td class="py-3 pr-4">
               <a
@@ -132,12 +141,18 @@ const arrow = (col: string) => (sort === col ? (dir === 'asc' ? ' ↑' : ' ↓')
                 <span class="font-medium">{p.name}</span>
               </a>
             </td>
-            <td data-label="Price" class="py-3 pr-4 tabular-nums">{formatPrice(p.price_cents)}</td>
-            <td data-label="Stock" class="py-3 pr-4 tabular-nums">{p.stock}</td>
+            <td data-label="Price" class="py-3 pr-4 tabular-nums">
+              {formatPrice(p.price_cents)}
+            </td>
+            <td data-label="Stock" class="py-3 pr-4 tabular-nums">
+              {p.stock}
+            </td>
             <td data-label="Sold" class="py-3 pr-4 tabular-nums">
               {p.sold > 0 ? p.sold : <span class="text-gray-300">0</span>}
             </td>
-            <td data-label="Active" class="py-3 pr-4">{p.active ? 'Yes' : <span class="text-gray-400">No</span>}</td>
+            <td data-label="Active" class="py-3 pr-4">
+              {p.active ? "Yes" : <span class="text-gray-400">No</span>}
+            </td>
             <td data-label="" class="py-3 text-right">
               <div class="flex justify-end gap-4 text-xs uppercase tracking-widest">
                 <a
@@ -156,8 +171,8 @@ const arrow = (col: string) => (sort === col ? (dir === 'asc' ? ' ↑' : ' ↓')
                   action={`/api/admin/products/${p.public_id}`}
                   onsubmit={`return confirm('${
                     menuRefs.has(p.id)
-                      ? 'This product is linked from your navigation. Deleting it hides that link on the storefront. Continue?'
-                      : 'Delete this product?'
+                      ? "This product is linked from your navigation. Deleting it hides that link on the storefront. Continue?"
+                      : "Delete this product?"
                   }')`}
                 >
                   <input type="hidden" name="_action" value="delete" />
@@ -168,20 +183,17 @@ const arrow = (col: string) => (sort === col ? (dir === 'asc' ? ' ↑' : ' ↓')
               </div>
             </td>
           </tr>
-        ))
-      }
-      {
-        products.length === 0 && (
+        ))}
+        {products.length === 0 && (
           <tr>
             <td colspan="6" class="py-8 text-center text-gray-400">
               {/* "No products yet" would be wrong — and confusing — when the
                   store has plenty and the filter simply excluded them all. */}
-              {filtered ? 'No products match these filters.' : 'No products yet.'}
+              {filtered ? "No products match these filters." : "No products yet."}
             </td>
           </tr>
-        )
-      }
-    </tbody>
+        )}
+      </tbody>
     </table>
   </div>
 

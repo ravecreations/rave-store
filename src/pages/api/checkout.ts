@@ -20,7 +20,12 @@ import {
 } from "../../features/orders/guestAccess.ts";
 import { lineUnitPriceCents } from "../../features/cart/key";
 import { productImageUrl } from "../../features/products/image";
-import { cartExceedsStock, markCartCheckout, readCart, resolveCart } from "../../features/cart/cart";
+import {
+  cartExceedsStock,
+  markCartCheckout,
+  readCart,
+  resolveCart,
+} from "../../features/cart/cart";
 import {
   getPaymentProvider,
   enabledMethods,
@@ -151,10 +156,16 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
     }
     // Buy now resolves the selected variant and extras without using the cart cookie.
     const selection = await resolveBuyNowSelection(
-      env.DB, product, form.get("variant_id"), form.getAll("extra"),
+      env.DB,
+      product,
+      form.get("variant_id"),
+      form.getAll("extra"),
     );
     if ("error" in selection) {
-      return redirect(`/products/${product.slug}?error=${encodeURIComponent(selection.error)}`, 303);
+      return redirect(
+        `/products/${product.slug}?error=${encodeURIComponent(selection.error)}`,
+        303,
+      );
     }
     const { variant, extras } = selection;
     lines = [
@@ -204,7 +215,10 @@ export const POST: APIRoute = async ({ request, cookies, url, redirect }) => {
   }
 
   if (cartExceedsStock(lines)) {
-    return redirect(`${errorPath}?error=${encodeURIComponent("The combined quantity exceeds available stock. Please adjust your cart.")}`, 303);
+    return redirect(
+      `${errorPath}?error=${encodeURIComponent("The combined quantity exceeds available stock. Please adjust your cart.")}`,
+      303,
+    );
   }
 
   const requestedRaw = String(form.get("method") ?? "").trim();
@@ -502,10 +516,7 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
     requested !== undefined &&
     (typeof requested !== "string" || !isPaymentMethod(requested) || !available.includes(requested))
   ) {
-    return cjson(
-      { error: "Unsupported payment method.", available_methods: available },
-      400,
-    );
+    return cjson({ error: "Unsupported payment method.", available_methods: available }, 400);
   }
   const method = requested ?? defaultPaymentMethod;
 
@@ -626,7 +637,9 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
         }
         wantExtras.add(xid);
       }
-      extras = wantExtras.size ? await getExtrasByPublicIds(env.DB, product.id, [...wantExtras]) : [];
+      extras = wantExtras.size
+        ? await getExtrasByPublicIds(env.DB, product.id, [...wantExtras])
+        : [];
       if (extras.length !== wantExtras.size) {
         return cjson({ error: `One or more selected extras are unavailable for "${slug}".` }, 400);
       }
@@ -735,7 +748,9 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
   // string of the wrong shape, a number, null — is a claim about the destination
   // and must be judged, not silently replaced with a different country.
   const shipCountryRaw =
-    shippingOn && method === "stripe" ? (body as { ship_country?: unknown }).ship_country : undefined;
+    shippingOn && method === "stripe"
+      ? (body as { ship_country?: unknown }).ship_country
+      : undefined;
   if (shipCountryRaw !== undefined && typeof shipCountryRaw !== "string") {
     return cjson(
       { error: '"ship_country" must be an ISO 3166-1 alpha-2 string.', reason: "destination" },
@@ -813,7 +828,8 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
     if (wantLabel !== undefined && (typeof wantLabel !== "string" || !wantLabel.trim())) {
       return cjson({ error: '"shipping_label" must be a non-empty string.' }, 400);
     }
-    chosen = wantLabel === undefined ? shipOptions[0] : shipOptions.find((o) => o.label === wantLabel);
+    chosen =
+      wantLabel === undefined ? shipOptions[0] : shipOptions.find((o) => o.label === wantLabel);
     if (!chosen) {
       return cjson(
         {
@@ -926,7 +942,8 @@ async function handleJsonCheckout(request: Request, url: URL): Promise<Response>
   const unavailable = () =>
     cjson(
       {
-        error: "That payment method is temporarily unavailable. Retry shortly, or use another method.",
+        error:
+          "That payment method is temporarily unavailable. Retry shortly, or use another method.",
         available_methods: available,
       },
       503,

@@ -1,8 +1,8 @@
 ---
-import { env } from 'cloudflare:workers';
-import Catalog from '#theme/Catalog.astro';
-import { loadCatalogPage } from '../storefront/catalog';
-import { getConfig } from '../../config';
+import { env } from "cloudflare:workers";
+import Catalog from "#theme/Catalog.astro";
+import { loadCatalogPage } from "../storefront/catalog";
+import { getConfig } from "../../config";
 
 /**
  * The catalog list. Mounted at `/` and at `/products` — the store needs a URL
@@ -20,7 +20,7 @@ interface Props {
   heading?: string;
 }
 
-const { eyebrow = 'Shop', heading = 'All products' } = Astro.props;
+const { eyebrow = "Shop", heading = "All products" } = Astro.props;
 
 const model = await loadCatalogPage(env.DB, {
   base: Astro.url.pathname,

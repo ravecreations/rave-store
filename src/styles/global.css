@@ -7,6 +7,11 @@
    in src/ alone; scan exactly that, minus the per-theme exclusions below. */
 @import "tailwindcss" source(none);
 @source "../../src";
+@source not "../pages/admin";
+@source not "../layouts/AdminLayout.astro";
+@source not "../components/FilterBar.astro";
+@source not "../features/media";
+@source not "../features/products/ProductForm.astro";
 
 /* The active theme's Tailwind scope and design tokens. The alias resolves to
    a per-theme generated stylesheet (src/styles/themes/<theme>.css), so which

@@ -1,5 +1,5 @@
 ---
-import type { ContentPageModel } from '../../../../src/features/storefront/models';
+import type { ContentPageModel } from "../../../../src/features/storefront/models";
 
 /**
  * A structurally different content wrapper: a <section> with the title in a
@@ -23,5 +23,7 @@ const { model } = Astro.props;
   <div class="markdown-content alt-page__body">
     <Fragment set:html={model.html} />
   </div>
-  <a href="/" class="alt-page__back">Back to shop</a>
+  <a href="/" class="alt-page__back">
+    Back to shop
+  </a>
 </section>

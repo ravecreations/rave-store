@@ -34,9 +34,13 @@ const source = (path) => readFileSync(new URL(`../../${path}`, import.meta.url),
 
 describe("digital-delivery rollout gates", () => {
   it("advances one release at a time, each threshold one above the last", () => {
-    expect([1, 2, 3, 4].map((release) => [
-      lifecycleActive(release), entitlementWriterActive(release), attachmentActive(release),
-    ])).toEqual([
+    expect(
+      [1, 2, 3, 4].map((release) => [
+        lifecycleActive(release),
+        entitlementWriterActive(release),
+        attachmentActive(release),
+      ]),
+    ).toEqual([
       [false, false, false],
       [true, false, false],
       [true, true, false],

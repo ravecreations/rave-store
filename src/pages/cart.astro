@@ -1,17 +1,17 @@
 ---
-import { env } from 'cloudflare:workers';
-import Layout from '../layouts/Layout.astro';
-import { formatPrice } from '../config';
-import { readCart, resolveCart } from '../features/cart/cart';
-import { shippingFor } from '../features/shipping/effective';
-import { shipmentWeightFor } from '../features/shipping/lines';
-import { stripeDestination } from '../features/shipping/destination';
-import ProductImage from '../features/products/ProductImage.astro';
-import { enabledMethods, isMethodAvailable } from '../features/payments';
-import { catalogPath } from '../features/settings/home';
+import { env } from "cloudflare:workers";
+import Layout from "../layouts/Layout.astro";
+import { formatPrice } from "../config";
+import { readCart, resolveCart } from "../features/cart/cart";
+import { shippingFor } from "../features/shipping/effective";
+import { shipmentWeightFor } from "../features/shipping/lines";
+import { stripeDestination } from "../features/shipping/destination";
+import ProductImage from "../features/products/ProductImage.astro";
+import { enabledMethods, isMethodAvailable } from "../features/payments";
+import { catalogPath } from "../features/settings/home";
 
 // Cart switched off in Settings → browse-only catalog, no cart page.
-if (!(Astro.locals.settings?.cartEnabled ?? true)) return Astro.redirect('/', 302);
+if (!(Astro.locals.settings?.cartEnabled ?? true)) return Astro.redirect("/", 302);
 
 // Show only the methods that can actually take a payment right now — the
 // configured real rails plus the always-on demo, minus any the admin disabled.
@@ -20,19 +20,36 @@ if (!(Astro.locals.settings?.cartEnabled ?? true)) return Astro.redirect('/', 30
 // up" buttons facing customers). The first method gets the primary styling.
 const settings = Astro.locals.settings;
 const methods = settings ? enabledMethods(settings) : [];
-const ready = (m: string) => m === "demo" || (!!settings && isMethodAvailable(m as never, settings));
+const ready = (m: string) =>
+  m === "demo" || (!!settings && isMethodAvailable(m as never, settings));
 const firstReady = methods.find(ready);
 const methodRows = methods.map((m) => ({ m, ready: ready(m), primary: m === firstReady }));
 const METHOD: Record<string, { label: string; hint: string; setupHint: string }> = {
-  stripe: { label: 'Pay with card', hint: 'Visa, Mastercard, Apple Pay & more', setupHint: 'Set up card payments' },
-  lightning: { label: 'Pay with Lightning ⚡', hint: 'Instant — from any Lightning wallet', setupHint: 'Set up Lightning' },
-  opennode: { label: 'Pay with Bitcoin', hint: 'On-chain or Lightning (OpenNode)', setupHint: 'Set up OpenNode' },
-  demo: { label: 'Demo checkout', hint: 'Simulated — places a real test order, no charge', setupHint: '' },
+  stripe: {
+    label: "Pay with card",
+    hint: "Visa, Mastercard, Apple Pay & more",
+    setupHint: "Set up card payments",
+  },
+  lightning: {
+    label: "Pay with Lightning ⚡",
+    hint: "Instant — from any Lightning wallet",
+    setupHint: "Set up Lightning",
+  },
+  opennode: {
+    label: "Pay with Bitcoin",
+    hint: "On-chain or Lightning (OpenNode)",
+    setupHint: "Set up OpenNode",
+  },
+  demo: {
+    label: "Demo checkout",
+    hint: "Simulated — places a real test order, no charge",
+    setupHint: "",
+  },
 };
 
 const cart = readCart(Astro.cookies);
 const { lines, subtotalCents } = await resolveCart(env.DB, cart);
-const error = Astro.url.searchParams.get('error');
+const error = Astro.url.searchParams.get("error");
 
 // Destination pre-selector for Stripe's hosted checkout: Stripe shows a static
 // rate list set before it knows the address, so let the shopper pick the country
@@ -47,7 +64,7 @@ const destination = stripeDestination(
   settings,
   effectiveShipping,
   shipmentWeightFor(lines).shippingRequired,
-  Astro.request.headers.get('cf-ipcountry'),
+  Astro.request.headers.get("cf-ipcountry"),
 );
 // The catalog is at / until the home page is pointed elsewhere.
 const shopHref = catalogPath(Astro.locals.settings?.homePage);
@@ -56,129 +73,129 @@ const shopHref = catalogPath(Astro.locals.settings?.homePage);
 <Layout title="Cart">
   <h1 class="mb-10 font-serif text-4xl tracking-tight">Your cart</h1>
 
-  {
-    error && (
-      <p class="mb-8 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-        {error}
-      </p>
-    )
-  }
+  {error && (
+    <p class="mb-8 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+      {error}
+    </p>
+  )}
 
-  {
-    lines.length === 0 ? (
-      <div class="rounded-2xl border border-line bg-surface/40 p-8 text-center sm:p-12">
-        <p class="font-serif text-2xl tracking-tight">Your cart is empty.</p>
-        <p class="mx-auto mt-2 max-w-sm text-sm text-muted">
-          Browse handmade upcycled silk bracelets, custom photo lithophanes, and 3D prints made in Phoenix.
-        </p>
-        <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
-          <a
-            href={shopHref}
-            class="rounded-full bg-brand px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-on-brand transition hover:opacity-90"
-          >
-            Continue shopping
-          </a>
-          <a
-            href="https://ravecreations.art"
-            class="rounded-full border border-line px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-foreground transition hover:border-brand hover:text-brand"
-          >
-            Visit ravecreations.art
-          </a>
-        </div>
+  {lines.length === 0 ? (
+    <div class="rounded-2xl border border-line bg-surface/40 p-8 text-center sm:p-12">
+      <p class="font-serif text-2xl tracking-tight">Your cart is empty.</p>
+      <p class="mx-auto mt-2 max-w-sm text-sm text-muted">
+        Browse handmade upcycled silk bracelets, custom photo lithophanes, and 3D prints made in
+        Phoenix.
+      </p>
+      <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
+        <a
+          href={shopHref}
+          class="rounded-full bg-brand px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-on-brand transition hover:opacity-90"
+        >
+          Continue shopping
+        </a>
+        <a
+          href="https://ravecreations.art"
+          class="rounded-full border border-line px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-foreground transition hover:border-brand hover:text-brand"
+        >
+          Visit ravecreations.art
+        </a>
       </div>
-    ) : (
-      <Fragment>
-        {/* Items — a reflowing list (not a rigid table) so it works on mobile:
+    </div>
+  ) : (
+    <Fragment>
+      {/* Items — a reflowing list (not a rigid table) so it works on mobile:
             product takes the row, the qty/total/remove controls wrap below on
             narrow screens. */}
-        <ul class="border-t border-line">
-          {lines.map((l) => (
-            <li class="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-line py-4">
-              <a
-                href={`/products/${l.product.slug}`}
-                class="flex min-w-0 flex-1 basis-64 items-center gap-4 hover:text-brand"
-              >
-                <ProductImage
-                  imageKey={l.product.image_key}
-                  alt=""
-                  usage="thumbnail"
-                  fade
-                  sizes="64px"
-                  class="h-16 w-16 shrink-0 rounded object-cover"
-                />
-                <span class="min-w-0">
-                  <span class="block truncate">{l.product.name}</span>
-                  {(l.variant || l.extras.length > 0) && (
-                    <span class="block truncate text-xs text-muted">
-                      {[l.variant?.label, ...l.extras.map((e) => e.label)].filter(Boolean).join(' · ')}
-                    </span>
-                  )}
-                  <span class="block text-xs tabular-nums text-muted">
-                    {formatPrice(l.unitPriceCents)} each
+      <ul class="border-t border-line">
+        {lines.map((l) => (
+          <li class="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-line py-4">
+            <a
+              href={`/products/${l.product.slug}`}
+              class="flex min-w-0 flex-1 basis-64 items-center gap-4 hover:text-brand"
+            >
+              <ProductImage
+                imageKey={l.product.image_key}
+                alt=""
+                usage="thumbnail"
+                fade
+                sizes="64px"
+                class="h-16 w-16 shrink-0 rounded object-cover"
+              />
+              <span class="min-w-0">
+                <span class="block truncate">{l.product.name}</span>
+                {(l.variant || l.extras.length > 0) && (
+                  <span class="block truncate text-xs text-muted">
+                    {[l.variant?.label, ...l.extras.map((e) => e.label)]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </span>
-                  {l.availableStock <= 0 ? (
-                    <span class="mt-1 block text-xs uppercase tracking-widest text-red-600">
-                      Out of stock
-                    </span>
-                  ) : l.qty > l.availableStock ? (
-                    <span class="mt-1 block text-xs text-amber-700">
-                      Only {l.availableStock} available
-                    </span>
-                  ) : null}
+                )}
+                <span class="block text-xs tabular-nums text-muted">
+                  {formatPrice(l.unitPriceCents)} each
                 </span>
-              </a>
+                {l.availableStock <= 0 ? (
+                  <span class="mt-1 block text-xs uppercase tracking-widest text-red-600">
+                    Out of stock
+                  </span>
+                ) : l.qty > l.availableStock ? (
+                  <span class="mt-1 block text-xs text-amber-700">
+                    Only {l.availableStock} available
+                  </span>
+                ) : null}
+              </span>
+            </a>
 
-              <div class="ml-auto flex items-center gap-4">
-                <form method="POST" action="/api/cart" class="flex items-center gap-2">
-                  <input type="hidden" name="_action" value="update" />
-                  <input type="hidden" name="key" value={l.key} />
-                  <input
-                    type="number"
-                    name="qty"
-                    min="0"
-                    max="99"
-                    value={l.qty}
-                    aria-label="Quantity"
-                    class="w-14 border-b border-line bg-transparent py-1 text-center tabular-nums focus:border-brand focus:outline-none"
-                  />
-                  <button
-                    type="submit"
-                    class="text-xs uppercase tracking-widest text-faint hover:text-brand"
-                  >
-                    Update
-                  </button>
-                </form>
-                <span class="w-20 text-right tabular-nums">{formatPrice(l.lineTotalCents)}</span>
-                <form method="POST" action="/api/cart" class="flex items-center">
-                  <input type="hidden" name="_action" value="remove" />
-                  <input type="hidden" name="key" value={l.key} />
-                  <button
-                    type="submit"
-                    aria-label="Remove"
-                    class="text-xs uppercase tracking-widest text-faint hover:text-red-600"
-                  >
-                    Remove
-                  </button>
-                </form>
-              </div>
-            </li>
-          ))}
-        </ul>
-
-        {/* Checkout panel — full-width on mobile, right-aligned card on desktop.
-            Subtotal on top, payment methods stacked beneath it. */}
-        <div class="mt-10 flex justify-end">
-          <div class="w-full sm:max-w-sm">
-            <div class="flex items-center justify-between">
-              <span class="text-xs uppercase tracking-widest text-muted">Subtotal</span>
-              <span class="text-lg tabular-nums">{formatPrice(subtotalCents)}</span>
+            <div class="ml-auto flex items-center gap-4">
+              <form method="POST" action="/api/cart" class="flex items-center gap-2">
+                <input type="hidden" name="_action" value="update" />
+                <input type="hidden" name="key" value={l.key} />
+                <input
+                  type="number"
+                  name="qty"
+                  min="0"
+                  max="99"
+                  value={l.qty}
+                  aria-label="Quantity"
+                  class="w-14 border-b border-line bg-transparent py-1 text-center tabular-nums focus:border-brand focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  class="text-xs uppercase tracking-widest text-faint hover:text-brand"
+                >
+                  Update
+                </button>
+              </form>
+              <span class="w-20 text-right tabular-nums">{formatPrice(l.lineTotalCents)}</span>
+              <form method="POST" action="/api/cart" class="flex items-center">
+                <input type="hidden" name="_action" value="remove" />
+                <input type="hidden" name="key" value={l.key} />
+                <button
+                  type="submit"
+                  aria-label="Remove"
+                  class="text-xs uppercase tracking-widest text-faint hover:text-red-600"
+                >
+                  Remove
+                </button>
+              </form>
             </div>
+          </li>
+        ))}
+      </ul>
 
-            {methods.length === 0 ? (
-              <p class="mt-4 rounded-lg border border-dashed border-line px-5 py-4 text-center text-sm text-muted">
-                Checkout is currently unavailable.
-              </p>
-            ) : (
+      {/* Checkout panel — full-width on mobile, right-aligned card on desktop.
+            Subtotal on top, payment methods stacked beneath it. */}
+      <div class="mt-10 flex justify-end">
+        <div class="w-full sm:max-w-sm">
+          <div class="flex items-center justify-between">
+            <span class="text-xs uppercase tracking-widest text-muted">Subtotal</span>
+            <span class="text-lg tabular-nums">{formatPrice(subtotalCents)}</span>
+          </div>
+
+          {methods.length === 0 ? (
+            <p class="mt-4 rounded-lg border border-dashed border-line px-5 py-4 text-center text-sm text-muted">
+              Checkout is currently unavailable.
+            </p>
+          ) : (
             <form method="POST" action="/api/checkout" class="mt-4 space-y-2">
               <input type="hidden" name="source" value="cart" />
               {destination.showSelect && (
@@ -214,17 +231,17 @@ const shopHref = catalogPath(Astro.locals.settings?.homePage);
                     value={m}
                     class={`flex w-full items-center justify-between gap-3 rounded-lg px-5 py-3 text-left transition ${
                       primary
-                        ? 'bg-brand text-on-brand hover:bg-brand-hover'
-                        : 'border border-line text-muted hover:border-brand'
+                        ? "bg-brand text-on-brand hover:bg-brand-hover"
+                        : "border border-line text-muted hover:border-brand"
                     }`}
                   >
                     <span>
                       <span class="block text-sm font-medium">{METHOD[m]?.label ?? m}</span>
-                      <span class={`block text-xs ${primary ? 'text-on-brand/70' : 'text-muted'}`}>
-                        {METHOD[m]?.hint ?? ''}
+                      <span class={`block text-xs ${primary ? "text-on-brand/70" : "text-muted"}`}>
+                        {METHOD[m]?.hint ?? ""}
                       </span>
                     </span>
-                    <span aria-hidden="true" class={primary ? 'text-on-brand/80' : 'text-faint'}>
+                    <span aria-hidden="true" class={primary ? "text-on-brand/80" : "text-faint"}>
                       &rarr;
                     </span>
                   </button>
@@ -235,17 +252,16 @@ const shopHref = catalogPath(Astro.locals.settings?.homePage);
                   >
                     <span>
                       <span class="block text-sm font-medium">{METHOD[m]?.label ?? m}</span>
-                      <span class="block text-xs">{METHOD[m]?.setupHint ?? 'Set up'}</span>
+                      <span class="block text-xs">{METHOD[m]?.setupHint ?? "Set up"}</span>
                     </span>
                     <span aria-hidden="true">&rarr;</span>
                   </a>
                 ),
               )}
             </form>
-            )}
-          </div>
+          )}
         </div>
-      </Fragment>
-    )
-  }
+      </div>
+    </Fragment>
+  )}
 </Layout>

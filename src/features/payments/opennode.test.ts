@@ -58,10 +58,11 @@ function webhookBody(fields: Record<string, string>): string {
 it("surfaces a charge creation timeout without retrying the request", async () => {
   const controller = new AbortController();
   const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(controller.signal);
-  const fetchCharge = vi.fn((_url: string, init: RequestInit) =>
-    new Promise<Response>((_resolve, reject) => {
-      init.signal?.addEventListener("abort", () => reject(init.signal?.reason), { once: true });
-    }),
+  const fetchCharge = vi.fn(
+    (_url: string, init: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init.signal?.addEventListener("abort", () => reject(init.signal?.reason), { once: true });
+      }),
   );
   vi.stubGlobal("fetch", fetchCharge);
   try {
@@ -175,10 +176,13 @@ describe("OpenNode provider — verifyWebhook", () => {
   it("reports a charge lookup timeout as retryable", async () => {
     const deadline = new DOMException("Timed out", "TimeoutError");
     const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(AbortSignal.abort(deadline));
-    vi.stubGlobal("fetch", vi.fn(async (_url: string, init: RequestInit) => {
-      init.signal?.throwIfAborted();
-      return new Response();
-    }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: RequestInit) => {
+        init.signal?.throwIfAborted();
+        return new Response();
+      }),
+    );
     try {
       const provider = createOpenNodeProvider(fakeDb(pendingRow), KEY);
       const payload = webhookBody({ id: CHARGE_ID, hashed_order: await hmacHex(KEY, CHARGE_ID) });

@@ -98,13 +98,11 @@ const SOURCE_EXTENSIONS = [".astro", ".ts", ".tsx", ".mjs", ".js"];
  * would fail exactly the components that explain themselves best.
  */
 function stripComments(source) {
-  return (
-    source
-      .replace(/\/\*[\s\S]*?\*\//g, " ")
-      .replace(/<!--[\s\S]*?-->/g, " ")
-      // Not `://`, so protocol-relative URLs and https: literals survive.
-      .replace(/(^|[^:])\/\/[^\n]*/g, "$1")
-  );
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, " ")
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    // Not `://`, so protocol-relative URLs and https: literals survive.
+    .replace(/(^|[^:])\/\/[^\n]*/g, "$1");
 }
 
 /**

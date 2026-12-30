@@ -1,12 +1,12 @@
 ---
-import { env } from 'cloudflare:workers';
-import Layout from '../../layouts/Layout.astro';
-import ContentPage from '#theme/ContentPage.astro';
-import { getConfig } from '../../config';
-import { getPublishedPageBySlug } from '../../features/pages/db';
-import { pageImageDimensions } from '../../features/media/db';
-import { renderMarkdown, markdownExcerpt } from '../../features/pages/markdown';
-import { normalizePageLayout, pageLayoutStyle } from '../../features/pages/layouts';
+import { env } from "cloudflare:workers";
+import Layout from "../../layouts/Layout.astro";
+import ContentPage from "#theme/ContentPage.astro";
+import { getConfig } from "../../config";
+import { getPublishedPageBySlug } from "../../features/pages/db";
+import { pageImageDimensions } from "../../features/media/db";
+import { renderMarkdown, markdownExcerpt } from "../../features/pages/markdown";
+import { normalizePageLayout, pageLayoutStyle } from "../../features/pages/layouts";
 
 const { slug } = Astro.params;
 const page = slug ? await getPublishedPageBySlug(env.DB, slug) : null;
@@ -17,9 +17,9 @@ if (!page) {
   // Middleware only stores 200s in the shared cache, so no-store is about caches
   // we do NOT control: 404 is heuristically cacheable, and a browser or proxy
   // holding one would keep serving it after the page goes live.
-  return new Response('Not found', {
+  return new Response("Not found", {
     status: 404,
-    headers: { 'cache-control': 'no-store' },
+    headers: { "cache-control": "no-store" },
   });
 }
 
@@ -35,7 +35,5 @@ const layout = normalizePageLayout(page.layout);
 ---
 
 <Layout title={page.title} description={description}>
-  <ContentPage
-    model={{ title: page.title, html, layout, layoutStyle: pageLayoutStyle(layout) }}
-  />
+  <ContentPage model={{ title: page.title, html, layout, layoutStyle: pageLayoutStyle(layout) }} />
 </Layout>

@@ -98,8 +98,10 @@ describe("the content-page prose scale", () => {
     // Only the content-page scale is tokenized. Admin chrome and structural
     // rules stay core-owned and hardcoded — tokenizing them would enlarge the
     // contract for no customization benefit.
-    expect(structural).toContain("[data-admin-nav-toggle]");
-    expect(structural).toContain("[data-gallery]");
+    const adminBase = readFileSync("src/styles/admin-base.css", "utf8");
+    const combined = `${structural}\n${adminBase}`;
+    expect(combined).toContain("[data-admin-nav-toggle]");
+    expect(combined).toContain("[data-gallery]");
   });
 });
 

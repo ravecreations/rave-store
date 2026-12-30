@@ -1,10 +1,6 @@
 ---
-import {
-  productImageSources,
-  type ImageDelivery,
-  type ProductImageUsage,
-} from './image';
-import { getConfig } from '../../config';
+import { productImageSources, type ImageDelivery, type ProductImageUsage } from "./image";
+import { getConfig } from "../../config";
 
 interface Props {
   imageKey: string | null;
@@ -27,10 +23,10 @@ interface Props {
 const {
   imageKey,
   alt,
-  class: className = '',
+  class: className = "",
   priority = false,
   sizes,
-  usage = priority ? 'detail' : 'card',
+  usage = priority ? "detail" : "card",
   fade = false,
   delivery,
 } = Astro.props;
@@ -58,9 +54,9 @@ const sources = productImageSources(imageKey, {
   class={className}
   width="600"
   height="600"
-  loading={priority ? 'eager' : 'lazy'}
-  fetchpriority={priority ? 'high' : 'auto'}
+  loading={priority ? "eager" : "lazy"}
+  fetchpriority={priority ? "high" : "auto"}
   decoding="async"
   sizes={sources.sizes}
-  data-image-fade={fade && !priority ? '' : undefined}
+  data-image-fade={fade && !priority ? "" : undefined}
 />

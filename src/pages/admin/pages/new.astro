@@ -1,20 +1,20 @@
 ---
-import AdminLayout from '../../../layouts/AdminLayout.astro';
+import AdminLayout from "../../../layouts/AdminLayout.astro";
 
-const error = Astro.url.searchParams.get('error');
+const error = Astro.url.searchParams.get("error");
 ---
 
 <AdminLayout title="New page" active="pages">
-  <a href="/admin/pages" class="text-sm text-gray-500 hover:text-brand">&larr; Back to pages</a>
+  <a href="/admin/pages" class="text-sm text-gray-500 hover:text-brand">
+    &larr; Back to pages
+  </a>
   <h1 class="mt-4 mb-6 font-serif text-3xl tracking-tight">New page</h1>
 
-  {
-    error && (
-      <p class="mb-6 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-        {error}
-      </p>
-    )
-  }
+  {error && (
+    <p class="mb-6 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+      {error}
+    </p>
+  )}
 
   {/* Step one of two: this creates an unpublished draft and redirects to the
       editor. Media can only be attached to a page that already has an id. */}

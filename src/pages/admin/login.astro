@@ -1,92 +1,98 @@
 ---
 export const prerender = false;
-import { env } from 'cloudflare:workers';
-import Layout from '../../layouts/Layout.astro';
-import { verifyConfiguredTurnstile, TURNSTILE_FIELD } from '../../features/auth/turnstile';
-import { getSecret } from '../../features/secrets/store';
-import Turnstile from '../../features/auth/Turnstile.astro';
-import { MAX_ADMIN_PASSWORD_LENGTH, adminPasswordHash, setAdminSession } from '../../features/auth/admin';
-import { isValidPasswordHash, verifyPassword } from '../../features/auth/password';
-import { readAuthForm } from '../../features/http/requestBody';
+import { env } from "cloudflare:workers";
+import Layout from "../../layouts/Layout.astro";
+import { verifyConfiguredTurnstile, TURNSTILE_FIELD } from "../../features/auth/turnstile";
+import { getSecret } from "../../features/secrets/store";
+import Turnstile from "../../features/auth/Turnstile.astro";
+import {
+  MAX_ADMIN_PASSWORD_LENGTH,
+  adminPasswordHash,
+  setAdminSession,
+} from "../../features/auth/admin";
+import { isValidPasswordHash, verifyPassword } from "../../features/auth/password";
+import { readAuthForm } from "../../features/http/requestBody";
 
-if (Astro.locals.adminAuthenticated) return Astro.redirect('/admin', 303);
+if (Astro.locals.adminAuthenticated) return Astro.redirect("/admin", 303);
 
 let hash: string | null;
 try {
   // Production already loaded the credential in middleware. Reuse that
   // snapshot so a second D1 read can't fail or yield a different credential.
-  hash = Astro.locals.adminLoginHash ??
-    (import.meta.env.DEV ? await adminPasswordHash(env.DB) : null);
+  hash =
+    Astro.locals.adminLoginHash ?? (import.meta.env.DEV ? await adminPasswordHash(env.DB) : null);
 } catch {
-  return new Response('Admin sign-in is temporarily unavailable.', { status: 503 });
+  return new Response("Admin sign-in is temporarily unavailable.", { status: 503 });
 }
-if (!hash && import.meta.env.DEV) return Astro.redirect('/admin/setup', 303);
+if (!hash && import.meta.env.DEV) return Astro.redirect("/admin/setup", 303);
 const signingKey = env.AUTH_SECRET;
 if (!hash || !signingKey || !isValidPasswordHash(hash)) {
-  return new Response('Admin authentication is not configured.', { status: 503 });
+  return new Response("Admin authentication is not configured.", { status: 503 });
 }
 
 const settings = Astro.locals.settings;
 if (!settings || (settings.turnstileEnabled && !settings.turnstileSiteKey)) {
   // A failed settings read cannot establish that bot protection was disabled.
-  return new Response('Admin sign-in is temporarily unavailable.', { status: 503 });
+  return new Response("Admin sign-in is temporarily unavailable.", { status: 503 });
 }
 
 let tsSecret: string | null = null;
 if (settings.turnstileEnabled) {
-  tsSecret = await getSecret(env.DB, 'turnstile_secret_key').catch(() => null);
+  tsSecret = await getSecret(env.DB, "turnstile_secret_key").catch(() => null);
   if (!tsSecret) {
-    return new Response('Admin sign-in is temporarily unavailable.', { status: 503 });
+    return new Response("Admin sign-in is temporarily unavailable.", { status: 503 });
   }
 }
 
-let error = '';
-if (Astro.request.method === 'POST') {
+let error = "";
+if (Astro.request.method === "POST") {
   const form = await readAuthForm(Astro.request).catch(() => undefined);
-  if (form === undefined) return new Response('Invalid sign-in form.', { status: 400 });
-  if (form === null) return new Response('Sign-in form is too large.', { status: 413 });
-  const [password, duplicatePassword] = form.getAll('password');
+  if (form === undefined) return new Response("Invalid sign-in form.", { status: 400 });
+  if (form === null) return new Response("Sign-in form is too large.", { status: 413 });
+  const [password, duplicatePassword] = form.getAll("password");
   const [token, duplicateToken] = form.getAll(TURNSTILE_FIELD);
   if (duplicatePassword !== undefined || duplicateToken !== undefined) {
-    return new Response('Invalid sign-in form.', { status: 400 });
+    return new Response("Invalid sign-in form.", { status: 400 });
   }
-  if (typeof password !== 'string' || password.length === 0 ||
-      password.length > MAX_ADMIN_PASSWORD_LENGTH) {
-    error = 'Incorrect password.';
-  } else if (!(await verifyConfiguredTurnstile(
-    settings.turnstileEnabled,
-    typeof token === 'string' ? token : null,
-    tsSecret,
-    Astro.request.headers.get('CF-Connecting-IP'),
-  ))) {
-    error = 'Verification failed — please try again.';
+  if (
+    typeof password !== "string" ||
+    password.length === 0 ||
+    password.length > MAX_ADMIN_PASSWORD_LENGTH
+  ) {
+    error = "Incorrect password.";
+  } else if (
+    !(await verifyConfiguredTurnstile(
+      settings.turnstileEnabled,
+      typeof token === "string" ? token : null,
+      tsSecret,
+      Astro.request.headers.get("CF-Connecting-IP"),
+    ))
+  ) {
+    error = "Verification failed — please try again.";
   } else {
     try {
       if (await verifyPassword(password, hash)) {
-        await setAdminSession(Astro.cookies, signingKey, hash, Astro.url.protocol === 'https:');
-        return Astro.redirect('/admin', 303);
+        await setAdminSession(Astro.cookies, signingKey, hash, Astro.url.protocol === "https:");
+        return Astro.redirect("/admin", 303);
       }
     } catch {
-      return new Response('Admin sign-in is temporarily unavailable.', { status: 503 });
+      return new Response("Admin sign-in is temporarily unavailable.", { status: 503 });
     }
-    error = 'Incorrect password.';
+    error = "Incorrect password.";
   }
   Astro.response.status = 401;
 }
-
 ---
 
 <Layout title="Admin login">
   <div class="mx-auto max-w-sm py-10">
     <h1 class="mb-6 text-2xl font-bold">Admin sign in</h1>
 
-    {
-      error && (
-        <p class="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-          {error}
-        </p>
-      )
-    }
+    {error && (
+      <p class="mb-4 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+        {error}
+      </p>
+    )}
 
     <form method="POST" action="/admin/login" class="space-y-4">
       <label class="block text-sm">

@@ -18,12 +18,14 @@ import { persistRefundEvent, applyRefundEvent } from "../../src/features/refunds
 // a mocked database cannot show: that the guarded batches actually serialize,
 // that a replay applies nothing, and that the generated aggregate can't drift.
 
-const mf = new Miniflare(convertV4MiniflareOptions({
-  modules: true,
-  script: 'export default { fetch() { return new Response("ok") } }',
-  compatibilityDate: "2026-07-20",
-  d1Databases: ["DB"],
-}));
+const mf = new Miniflare(
+  convertV4MiniflareOptions({
+    modules: true,
+    script: 'export default { fetch() { return new Response("ok") } }',
+    compatibilityDate: "2026-07-20",
+    d1Databases: ["DB"],
+  }),
+);
 
 let failures = 0;
 const check = async (name, fn) => {

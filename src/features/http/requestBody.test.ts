@@ -67,7 +67,8 @@ describe("readAuthForm", () => {
     const oversize = new URLSearchParams({ email: "x".repeat(MAX_AUTH_BODY_BYTES) });
     const form = await readAuthForm(new Request(url, { method: "POST", body: valid }));
     expect(form?.get("email")).toBe("shopper@example.com");
-    await expect(readAuthForm(new Request(url, { method: "POST", body: oversize })))
-      .resolves.toBeNull();
+    await expect(
+      readAuthForm(new Request(url, { method: "POST", body: oversize })),
+    ).resolves.toBeNull();
   });
 });
