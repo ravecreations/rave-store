@@ -124,7 +124,7 @@ describe("digital-delivery rollout gates", () => {
     [
       "src/features/products/ProductForm.astro",
       "the upload field itself",
-      /\{attachmentActive\(\) && <fieldset/,
+      /\{attachmentActive\(\) &&\s*\(?\s*<fieldset/,
     ],
     [
       "src/pages/api/admin/products/[id].ts",

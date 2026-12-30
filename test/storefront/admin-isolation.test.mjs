@@ -61,8 +61,8 @@ describe("the Admin stylesheet entry", () => {
 
 describe("AdminLayout", () => {
   it("imports the Admin entry, not the storefront one", () => {
-    expect(layout).toContain("import '../styles/admin.css';");
-    expect(layout).not.toContain("import '../styles/global.css'");
+    expect(layout).toMatch(/import ['"]\.\.\/styles\/admin\.css['"];/);
+    expect(layout).not.toMatch(/import ['"]\.\.\/styles\/global\.css['"]/);
   });
 
   it("sets the page colours from Admin tokens on <body>", () => {
